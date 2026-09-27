@@ -7,25 +7,17 @@ main {
   align-items: center;
 }
 
-.title-container {
-  display: flex;
-  text-align: center;
-  justify-content: center;
-  font-size: 50px;
-  text-transform: uppercase;
-  color: #fff;
-  font-weight: 100;
-  letter-spacing: 5px;
-  margin-bottom: 100px;
-}
-
 .projects,
 .skills,
 .contact,
+.about,
 .home {
-  height: auto;
-  padding-top: $top;
   width: 85%;
+  max-width: 1280px;
+}
+
+.home {
+  scroll-snap-align: start;
 }
 
 .area {
@@ -146,20 +138,17 @@ main {
 }
 
 @media screen and (max-width: 1024px) {
-  .title-container {
-    font-size: 25px;
-    font-weight: 500;
-    margin-bottom: 50px;
-  }
   .projects,
   .skills,
   .contact,
+  .about,
   .home {
-    height: auto;
     width: 90%;
   }
+}
 
-  .home {
-    padding-top: 0;
+@media (prefers-reduced-motion: reduce) {
+  .circles li {
+    animation: none;
   }
 }

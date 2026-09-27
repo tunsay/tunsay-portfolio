@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import './WorkflowDiagram.scss'
 
-const steps = [
+const defaultSteps: WorkflowStep[] = [
   {
     icon: (
       <svg viewBox="0 0 100 100" className="notion-icon" xmlns="http://www.w3.org/2000/svg">
@@ -30,42 +30,35 @@ const steps = [
   },
 ]
 
-function WorkflowDiagram() {
+export interface WorkflowStep {
+  icon: ReactNode
+  label: string
+  desc: string
+}
+
+interface WorkflowDiagramProps {
+  title?: string
+  steps?: WorkflowStep[]
+}
+
+const FILL_MS = 1800
+
+function WorkflowDiagram({ title = 'Mon workflow quotidien', steps = defaultSteps }: WorkflowDiagramProps) {
   const [activeStep, setActiveStep] = useState(0)
-  const [lineProgress, setLineProgress] = useState(0)
-  const intervalRef = useRef<NodeJS.Timeout | null>(null)
 
   useEffect(() => {
-    intervalRef.current = setInterval(() => {
-      setActiveStep(prev => {
-        const next = (prev + 1) % steps.length
-        return next
-      })
+    const id = setInterval(() => {
+      setActiveStep(prev => (prev + 1) % steps.length)
     }, 2000)
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current)
-    }
-  }, [])
-
-  useEffect(() => {
-    setLineProgress(0)
-    const start = performance.now()
-    const duration = 1800
-    const animate = (now: number) => {
-      const elapsed = now - start
-      const progress = Math.min(elapsed / duration, 1)
-      setLineProgress(progress)
-      if (progress < 1) requestAnimationFrame(animate)
-    }
-    requestAnimationFrame(animate)
-  }, [activeStep])
+    return () => clearInterval(id)
+  }, [steps.length])
 
   return (
     <div className="workflow-diagram">
-      <h3 className="workflow-title">Mon workflow quotidien</h3>
+      <h3 className="workflow-title">{title}</h3>
       <div className="workflow-steps">
         {steps.map((step, i) => (
-          <div key={i} className="workflow-step-wrapper">
+          <div key={step.label} className="workflow-step-wrapper">
             <div className={`workflow-step ${i <= activeStep ? 'active' : ''} ${i === activeStep ? 'current' : ''}`}>
               <div className="step-icon-wrapper">{step.icon}</div>
               <div className="step-label">{step.label}</div>
@@ -74,14 +67,20 @@ function WorkflowDiagram() {
             {i < steps.length - 1 && (
               <div className="workflow-connector">
                 <div className="connector-track">
+                  {/* Remplissage en CSS (transform) : plus de setState à chaque frame */}
                   <div
-                    className="connector-fill"
-                    style={{
-                      width: i < activeStep ? '100%' : i === activeStep ? `${lineProgress * 100}%` : '0%',
-                    }}
+                    key={i === activeStep ? `fill-${activeStep}` : `fill-${i}`}
+                    className={`connector-fill ${i < activeStep ? 'is-done' : ''} ${i === activeStep ? 'is-filling' : ''}`}
+                    style={{ animationDuration: `${FILL_MS}ms` }}
                   />
                 </div>
-                <div className={`connector-arrow ${i < activeStep || (i === activeStep && lineProgress === 1) ? 'visible' : ''}`}>▶</div>
+                <div
+                  key={i === activeStep ? `arrow-${activeStep}` : `arrow-${i}`}
+                  className={`connector-arrow ${i < activeStep ? 'visible' : ''} ${i === activeStep ? 'is-arriving' : ''}`}
+                  style={{ animationDelay: `${FILL_MS}ms` }}
+                >
+                  ▶
+                </div>
               </div>
             )}
           </div>

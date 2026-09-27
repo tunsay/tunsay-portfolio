@@ -10,11 +10,10 @@
 }
 
 .workflow-title {
-  font-size: 1.1rem;
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  color: rgba(255, 255, 255, 0.5);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
   margin: 0;
 }
 
@@ -40,9 +39,9 @@
   align-items: center;
   gap: 0.6rem;
   opacity: 0.3;
-  transition: opacity 0.5s ease, transform 0.5s ease;
+  transition: opacity 0.5s $ease-out, transform 0.5s $ease-out;
   transform: scale(0.9);
-  min-width: 110px;
+  min-width: 120px;
 
   &.active {
     opacity: 0.6;
@@ -54,7 +53,8 @@
     transform: scale(1.08);
 
     .step-icon-wrapper {
-      box-shadow: 0 0 24px 6px rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 107, 44, 0.6);
+      box-shadow: 0 0 28px 4px rgba(255, 107, 44, 0.18);
     }
   }
 }
@@ -68,7 +68,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: box-shadow 0.5s ease;
+  transition: box-shadow 0.5s $ease-out, border-color 0.5s $ease-out;
   overflow: hidden;
 
   .notion-icon {
@@ -85,18 +85,17 @@
 }
 
 .step-label {
-  font-size: 0.75rem;
+  font-size: 0.95rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--text);
 }
 
 .step-desc {
-  font-size: 0.68rem;
-  color: rgba(255, 255, 255, 0.45);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--text-muted);
   text-align: center;
-  max-width: 100px;
+  max-width: 120px;
   line-height: 1.4;
 }
 
@@ -119,19 +118,57 @@
 }
 
 .connector-fill {
+  width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, rgba(255,255,255,0.3), rgba(255,255,255,0.9));
+  background: linear-gradient(90deg, rgba(255, 107, 44, 0.35), var(--accent));
   border-radius: 2px;
-  transition: width 0.05s linear;
+  transform: scaleX(0);
+  transform-origin: left center;
+
+  &.is-done {
+    transform: scaleX(1);
+  }
+
+  &.is-filling {
+    animation: connector-fill-x linear forwards;
+  }
+}
+
+@keyframes connector-fill-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes connector-fill-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes connector-arrow-on {
+  to {
+    color: var(--accent);
+  }
 }
 
 .connector-arrow {
   font-size: 0.55rem;
   color: rgba(255, 255, 255, 0.15);
-  transition: color 0.3s ease;
+  transition: color 0.3s $ease-out;
 
   &.visible {
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--accent);
+  }
+
+  &.is-arriving {
+    animation: connector-arrow-on 0.3s $ease-out forwards;
   }
 }
 
@@ -157,11 +194,23 @@
     height: 40px;
   }
 
+  // Avant : height: 0 figé, la ligne ne se remplissait jamais sur mobile
   .connector-fill {
-    width: 100% !important;
-    height: 0;
-    background: linear-gradient(180deg, rgba(255,255,255,0.3), rgba(255,255,255,0.9));
-    transition: height 0.05s linear;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 107, 44, 0.35),
+      var(--accent)
+    );
+    transform: scaleY(0);
+    transform-origin: center top;
+
+    &.is-done {
+      transform: scaleY(1);
+    }
+
+    &.is-filling {
+      animation-name: connector-fill-y;
+    }
   }
 
   .connector-arrow {

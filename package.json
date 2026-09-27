@@ -4,6 +4,8 @@
   "homepage": "https://tunsay.github.io/tunsay-portfolio",
   "private": false,
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource/cutive-mono": "^5.3.0",
     "@fortawesome/fontawesome-svg-core": "^6.5.1",
     "@fortawesome/free-brands-svg-icons": "^6.5.1",
     "@fortawesome/free-solid-svg-icons": "^6.5.1",

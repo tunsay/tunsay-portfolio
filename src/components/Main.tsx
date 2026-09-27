@@ -1,3 +1,4 @@
+import About from './About'
 import Contact from './Contact'
 import Home from './Home'
 import Project from './Project'
@@ -9,7 +10,7 @@ function Main() {
   return (
     <>
       <main className="main">
-        <div className="area">
+        <div className="area" aria-hidden="true">
           <ul className="circles">
             <li></li>
             <li></li>
@@ -23,22 +24,38 @@ function Main() {
             <li></li>
           </ul>
         </div>
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0"
-        />
-        {/* Sections */}
+        {/* Sections : chaque écran s'accroche au défilement (voir .snap-screen) */}
         <section className="home" id="home">
           <Home />
         </section>
-        <section className="projects" id="projects">
+        <section
+          className="about snap-screen"
+          id="about"
+          aria-labelledby="about-title"
+        >
+          <About />
+        </section>
+        <section
+          className="skills snap-screen"
+          id="skills"
+          aria-labelledby="skills-title"
+        >
+          <Skills />
+        </section>
+        {/* Projets : un écran par projet, gérés dans Project */}
+        <section
+          className="projects"
+          id="projects"
+          aria-labelledby="projects-title"
+        >
           <Project />
         </section>
         {/* <ParralaxSoccer /> */}
-        <section className="skills" id="skills">
-          <Skills />
-        </section>
-        <section className="contact" id="contact">
+        <section
+          className="contact snap-screen"
+          id="contact"
+          aria-labelledby="contact-title"
+        >
           <Contact />
         </section>
       </main>

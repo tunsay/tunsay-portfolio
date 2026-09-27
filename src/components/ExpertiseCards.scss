@@ -2,7 +2,6 @@
 
 .expertise {
   width: 100%;
-  margin-top: 3.5rem;
 }
 
 /* ── Panel unifié ───────────────────────────────── */
@@ -23,7 +22,7 @@
   overflow: hidden;
   opacity: 0;
   transform: translateY(24px);
-  transition: opacity 0.55s ease, transform 0.55s ease;
+  transition: opacity 0.6s $ease-out, transform 0.6s $ease-out;
 
   &:last-child {
     border-right: none;
@@ -53,18 +52,20 @@
 
 /* ── Dot pulsant ─────────────────────────────────── */
 
+// Carré incliné (motif du site) avec une pulsation discrète
 .exp-col__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
   margin-bottom: 1.25rem;
   position: relative;
+  transform: rotate(var(--tilt));
 
   &::after {
     content: '';
     position: absolute;
     inset: -4px;
-    border-radius: 50%;
+    border-radius: 2px;
     background: inherit;
     opacity: 0.3;
     animation: dot-pulse 2.2s ease-in-out infinite;
@@ -72,16 +73,24 @@
 }
 
 @keyframes dot-pulse {
-  0%, 100% { transform: scale(1); opacity: 0.3; }
-  50%       { transform: scale(2); opacity: 0; }
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(2);
+    opacity: 0;
+  }
 }
 
 /* ── Titre ───────────────────────────────────────── */
 
 .exp-col__title {
-  font-size: 1.15rem;
+  font-size: 1.4rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.9);
+  font-stretch: 85%;
+  color: var(--text);
   line-height: 1.25;
   margin: 0 0 1.75rem 0;
   letter-spacing: -0.01em;
@@ -101,14 +110,15 @@
   display: flex;
   align-items: baseline;
   gap: 0.6rem;
-  font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.45);
+  font-size: 0.95rem;
+  color: var(--text-muted);
   line-height: 1.5;
   padding: 0.5rem 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   opacity: 0;
   transform: translateX(-10px);
-  transition: opacity 0.4s ease, transform 0.4s ease, color 0.2s ease;
+  transition: opacity 0.45s $ease-out, transform 0.45s $ease-out,
+    color 0.2s $ease-out;
 
   &:first-child {
     border-top: 1px solid rgba(255, 255, 255, 0.05);
@@ -120,12 +130,12 @@
   }
 
   &:hover {
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--text);
   }
 }
 
 .exp-col__item-icon {
-  font-size: 0.65rem;
+  font-size: 0.8rem;
   flex-shrink: 0;
   margin-top: 0.2rem;
 }

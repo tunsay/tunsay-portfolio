@@ -2,9 +2,12 @@ import './Footer.scss'
 
 function Footer() {
   return (
-    <div className="footer">
-      <p>@ Copyright Reserved {new Date().getFullYear()}, Site By Tuna Saygili</p>
-    </div>
+    <footer className="footer">
+      <p>© {new Date().getFullYear()} Tuna Saygili</p>
+      <a href="#home" className="footer__top">
+        Retour en haut
+      </a>
+    </footer>
   )
 }
 

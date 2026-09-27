@@ -1,133 +1,156 @@
 @import './variables.scss';
 
 .realizations {
-  width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2rem;
+  gap: 1.75rem;
+  width: 100%;
+  text-align: left;
 }
 
 .realizations__subtitle {
-  font-size: 1.1rem;
+  margin: 0;
+  font-size: 1.125rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--text);
+}
+
+/* ── Chiffres clés en grand ──────────────────────── */
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem 2.5rem;
   margin: 0;
 }
 
-.realizations__grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
-  width: 100%;
-}
-
-/* ─── Card ─────────────────────────────────────── */
-
-.real-card {
-  position: relative;
-  border-radius: 16px;
-  overflow: hidden;
-  cursor: default;
-  transition: transform 0.3s ease;
-
-  &:hover {
-    transform: translateY(-4px);
-
-    .real-card__glow {
-      opacity: 0.18;
-    }
-
-    .real-card__icon-wrap {
-      transform: scale(1.08);
-    }
-  }
-}
-
-.real-card__glow {
-  position: absolute;
-  inset: 0;
-  opacity: 0.08;
-  transition: opacity 0.3s ease;
-  z-index: 0;
-}
-
-.real-card__inner {
-  position: relative;
-  z-index: 1;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  padding: 1.5rem;
-  height: 100%;
+.figure {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  backdrop-filter: blur(4px);
+  gap: 0.6rem;
 }
 
-.real-card__icon-wrap {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.3s ease;
-  flex-shrink: 0;
-}
-
-.real-card__icon {
-  font-size: 1.3rem;
-  color: #fff;
-}
-
-.real-card__metric {
-  display: flex;
-  align-items: baseline;
-  gap: 0.35rem;
-}
-
-.real-card__metric-value {
-  font-size: 2rem;
+.figure__value {
+  font-size: clamp(3rem, 5.6vw, 4.75rem);
   font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
+  font-stretch: 75%;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
 }
 
-.real-card__metric-label {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.4);
-}
-
-.real-card__title {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.9);
+.figure__label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
   margin: 0;
-  letter-spacing: 0.01em;
-}
 
-.real-card__desc {
-  font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.45);
-  line-height: 1.6;
-  margin: 0;
-}
+  strong {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+  }
 
-/* ─── Responsive ────────────────────────────────── */
-
-@media screen and (max-width: 1024px) {
-  .realizations__grid {
-    grid-template-columns: repeat(2, 1fr);
+  span {
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: var(--text-muted);
   }
 }
 
-@media screen and (max-width: 600px) {
-  .realizations__grid {
+/* ── Autres réalisations : liste sobre ───────────── */
+
+.real-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem 2.5rem;
+  margin: 0;
+  padding: 1.75rem 0 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.real-list__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.real-list__icon {
+  flex-shrink: 0;
+  width: 1rem;
+  margin-top: 0.3rem;
+  color: var(--text-muted);
+  transition: color 0.25s $ease-out, transform 0.25s $ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .real-list__item:hover .real-list__icon {
+    color: var(--accent);
+    transform: rotate(var(--tilt));
+  }
+}
+
+.real-list__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.real-list__desc {
+  margin: 0.2rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* ── Variante split : chiffres à gauche, liste à droite ── */
+
+.realizations--split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: 2.5rem 3.5rem;
+
+  .figures {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+  }
+
+  .real-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0 0 0 3rem;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+
+@media screen and (max-width: 1024px) {
+  .real-list,
+  .realizations--split .real-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .realizations--split {
+    grid-template-columns: 1fr;
+
+    .figures {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .real-list {
+      padding: 1.75rem 0 0;
+      border-left: 0;
+      border-top: 1px solid var(--line);
+    }
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .real-list,
+  .realizations--split .real-list {
     grid-template-columns: 1fr;
   }
 }

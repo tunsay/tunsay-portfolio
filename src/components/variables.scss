@@ -1,2 +1,6 @@
 $primary-color: rgb(20, 20, 20);
 $top: 60px;
+
+// Courbes d'animation : ease-out marqué pour les entrées et les survols
+$ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+$ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);

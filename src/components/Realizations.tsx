@@ -1,5 +1,6 @@
 import './Realizations.scss'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import {
   faPalette,
   faBolt,
@@ -7,103 +8,121 @@ import {
   faServer,
   faChartLine,
   faCode,
+  faBug,
 } from '@fortawesome/free-solid-svg-icons'
 import { faGitlab } from '@fortawesome/free-brands-svg-icons'
 
-const cards = [
-  {
-    icon: faPalette,
-    color: '#a78bfa',
-    gradient: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 100%)',
-    metric: null,
-    title: 'Refonte visuelle',
-    desc: 'Intégration complète du nouveau design — refonte totale de l\'interface du site.',
-  },
+export interface Realization {
+  icon: IconDefinition
+  title: string
+  desc: string
+  /** Chiffre clé : s'il est présent, la réalisation est affichée en grand */
+  metric?: string
+  metricLabel?: string
+}
+
+const defaultItems: Realization[] = [
   {
     icon: faBolt,
-    color: '#fb923c',
-    gradient: 'linear-gradient(135deg, #7c2d12 0%, #ea580c 100%)',
     metric: '+80%',
     metricLabel: 'plus rapide',
     title: 'Performances',
     desc: 'Optimisations ciblées qui ont rendu le site 80% plus rapide.',
   },
   {
+    icon: faChartLine,
+    metric: '+60%',
+    metricLabel: 'de productivité',
+    title: 'Productivité équipe',
+    desc: 'Gains de productivité pour l’équipe grâce aux outils et processus mis en place.',
+  },
+  {
+    icon: faServer,
+    metric: '2',
+    metricLabel: 'environnements',
+    title: 'Prod & Dev',
+    desc: 'Création des environnements de production et développement : aucun ne préexistait.',
+  },
+  {
     icon: faGitlab,
-    color: '#fb923c',
-    gradient: 'linear-gradient(135deg, #431407 0%, #c2410c 100%)',
-    metric: null,
     title: 'CI/CD GitLab',
-    desc: 'Mise en place des pipelines GitLab CI/CD — inexistants avant mon arrivée. Régression significativement réduite.',
+    desc: 'Mise en place des pipelines GitLab CI/CD, inexistants avant mon arrivée. Régression significativement réduite.',
   },
   {
     icon: faShieldHalved,
-    color: '#38bdf8',
-    gradient: 'linear-gradient(135deg, #0c4a6e 0%, #0284c7 100%)',
-    metric: null,
     title: 'SonarQube Cloud',
     desc: 'Déploiement de SonarQube Cloud pour garantir la qualité du code en continu.',
   },
   {
-    icon: faServer,
-    color: '#34d399',
-    gradient: 'linear-gradient(135deg, #064e3b 0%, #059669 100%)',
-    metric: '2',
-    metricLabel: 'environnements',
-    title: 'Prod & Dev',
-    desc: 'Création des environnements de production et développement — aucun ne préexistait.',
+    icon: faBug,
+    title: 'OWASP ZAP',
+    desc: 'Intégration d’OWASP ZAP pour réaliser des tests de sécurité automatisés.',
   },
   {
-    icon: faChartLine,
-    color: '#4ade80',
-    gradient: 'linear-gradient(135deg, #14532d 0%, #16a34a 100%)',
-    metric: '+60%',
-    metricLabel: 'productivité',
-    title: 'Productivité équipe',
-    desc: 'Gains de productivité pour l\'équipe grâce aux outils et processus mis en place.',
+    icon: faPalette,
+    title: 'Refonte visuelle',
+    desc: 'Intégration complète du nouveau design : refonte totale de l’interface du site.',
   },
   {
     icon: faCode,
-    color: '#818cf8',
-    gradient: 'linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%)',
-    metric: null,
     title: 'Nouvelles fonctionnalités',
     desc: 'Développement continu de features selon les besoins métier, seul sur le projet.',
   },
 ]
 
-function RealizationCard({ card }: { card: typeof cards[0] }) {
-  return (
-    <div className="real-card">
-      <div className="real-card__glow" style={{ background: card.gradient }} />
-      <div className="real-card__inner">
-        <div className="real-card__icon-wrap" style={{ background: card.gradient }}>
-          <FontAwesomeIcon icon={card.icon} className="real-card__icon" />
-        </div>
-        {card.metric && (
-          <div className="real-card__metric">
-            <span className="real-card__metric-value" style={{ color: card.color }}>
-              {card.metric}
-            </span>
-            <span className="real-card__metric-label">{card.metricLabel}</span>
-          </div>
-        )}
-        <h3 className="real-card__title">{card.title}</h3>
-        <p className="real-card__desc">{card.desc}</p>
-      </div>
-    </div>
-  )
+interface RealizationsProps {
+  subtitle?: string
+  /** Garde le titre pour les lecteurs d'écran seulement */
+  hideSubtitle?: boolean
+  items?: Realization[]
+  /** stack : chiffres en ligne puis liste ; split : chiffres à gauche, liste à droite */
+  layout?: 'stack' | 'split'
 }
 
-function Realizations() {
+function Realizations({
+  subtitle = 'Mes réalisations',
+  hideSubtitle = false,
+  items = defaultItems,
+  layout = 'stack',
+}: RealizationsProps) {
+  const figures = items.filter((i) => i.metric)
+  const others = items.filter((i) => !i.metric)
+
   return (
-    <div className="realizations">
-      <p className="realizations__subtitle">Mes réalisations</p>
-      <div className="realizations__grid">
-        {cards.map((card, i) => (
-          <RealizationCard key={i} card={card} />
-        ))}
-      </div>
+    <div className={`realizations realizations--${layout}`}>
+      <h4
+        className={hideSubtitle ? 'visually-hidden' : 'realizations__subtitle'}
+      >
+        {subtitle}
+      </h4>
+
+      {figures.length > 0 && (
+        <dl className="figures">
+          {figures.map((f) => (
+            <div key={f.title} className="figure">
+              <dt className="figure__value">{f.metric}</dt>
+              <dd className="figure__label">
+                <strong>{f.metricLabel}</strong>
+                <span>{f.desc}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {others.length > 0 && (
+        <ul className="real-list">
+          {others.map((item) => (
+            <li key={item.title} className="real-list__item">
+              <FontAwesomeIcon icon={item.icon} className="real-list__icon" />
+              <div>
+                <h5 className="real-list__title">{item.title}</h5>
+                <p className="real-list__desc">{item.desc}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

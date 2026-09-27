@@ -15,7 +15,7 @@
 
 .sr-demo__screenshot {
   width: 100%;
-  max-width: 340px;
+  max-width: 260px;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
@@ -100,15 +100,33 @@
 /* ── Animations ──────────────────────────────── */
 
 @keyframes sr-shake {
-  0%, 100% { transform: translateX(0) rotate(0deg); }
-  15%       { transform: translateX(-8px) rotate(-6deg); }
-  30%       { transform: translateX(8px) rotate(6deg); }
-  45%       { transform: translateX(-5px) rotate(-3deg); }
-  60%       { transform: translateX(5px) rotate(3deg); }
-  75%       { transform: translateX(-2px) rotate(-1deg); }
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  15% {
+    transform: translateX(-8px) rotate(-6deg);
+  }
+  30% {
+    transform: translateX(8px) rotate(6deg);
+  }
+  45% {
+    transform: translateX(-5px) rotate(-3deg);
+  }
+  60% {
+    transform: translateX(5px) rotate(3deg);
+  }
+  75% {
+    transform: translateX(-2px) rotate(-1deg);
+  }
 }
 
 @keyframes sr-pulse {
-  0%, 100% { opacity: 0.6; }
-  50%       { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
 }

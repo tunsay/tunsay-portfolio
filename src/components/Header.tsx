@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import './Header.scss'
 
 const links = [
-  { href: '#projects', label: 'Projets' },
+  { href: '#about', label: 'À propos' },
   { href: '#skills', label: 'Compétences' },
+  { href: '#projects', label: 'Projets' },
   { href: '#contact', label: 'Contact' },
 ]
 
@@ -11,6 +12,7 @@ function Header() {
   const [scrolled, setScrolled] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [active, setActive] = useState<string | null>(null)
   const lastScroll = useRef(0)
 
   useEffect(() => {
@@ -36,9 +38,38 @@ function Header() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  // Section visible à l'écran → lien actif dans la navigation
+  useEffect(() => {
+    const sections = links
+      .map((l) => document.querySelector<HTMLElement>(l.href))
+      .filter((el): el is HTMLElement => el !== null)
+    if (!sections.length || !('IntersectionObserver' in window)) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActive(`#${entry.target.id}`)
+        })
+      },
+      { rootMargin: '-45% 0px -50% 0px' }
+    )
+    sections.forEach((el) => observer.observe(el))
+
+    const onTop = () => {
+      if (window.scrollY < 200) setActive(null)
+    }
+    window.addEventListener('scroll', onTop, { passive: true })
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('scroll', onTop)
+    }
+  }, [])
+
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? 'hidden' : ''
-    return () => { document.body.style.overflow = '' }
+    return () => {
+      document.body.style.overflow = ''
+    }
   }, [mobileOpen])
 
   const headerClass = [
@@ -50,20 +81,32 @@ function Header() {
   return (
     <>
       <header className={headerClass}>
-        <span className="header__name">Tuna Saygili</span>
+        <a href="#home" className="header__name">
+          Tuna Saygili
+        </a>
 
         <nav className="header__nav">
-          {links.map(l => (
-            <a key={l.href} href={l.href}>{l.label}</a>
+          {links.map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              className={active === l.href ? 'is-active' : undefined}
+              aria-current={active === l.href ? 'true' : undefined}
+            >
+              {l.label}
+            </a>
           ))}
         </nav>
 
         <button
           className={`header__burger ${mobileOpen ? 'is-open' : ''}`}
-          onClick={() => setMobileOpen(o => !o)}
-          aria-label="Menu"
+          onClick={() => setMobileOpen((o) => !o)}
+          aria-label={mobileOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+          aria-expanded={mobileOpen}
         >
-          <span /><span /><span />
+          <span />
+          <span />
+          <span />
         </button>
       </header>
 
@@ -71,7 +114,7 @@ function Header() {
         className={`mobile-menu ${mobileOpen ? 'is-open' : ''}`}
         onClick={() => setMobileOpen(false)}
       >
-        <nav onClick={e => e.stopPropagation()}>
+        <nav onClick={(e) => e.stopPropagation()}>
           {links.map((l, i) => (
             <a
               key={l.href}

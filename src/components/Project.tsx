@@ -2,10 +2,19 @@ import './Project.scss'
 import { ReactNode } from 'react'
 import { Parallax } from 'react-scroll-parallax'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faVolumeHigh } from '@fortawesome/free-solid-svg-icons'
+import { faGithub } from '@fortawesome/free-brands-svg-icons'
+import {
+  faShieldHalved,
+  faMagnifyingGlass,
+  faCode,
+  faCubes,
+  faLock,
+  faBoxArchive,
+  faArrowUpRightFromSquare,
+} from '@fortawesome/free-solid-svg-icons'
 import sinelianceLogo from '../assets/Sineliance.svg'
-import WorkflowDiagram from './WorkflowDiagram'
-import Realizations from './Realizations'
+import WorkflowDiagram, { WorkflowStep } from './WorkflowDiagram'
+import Realizations, { Realization } from './Realizations'
 import SoundRandomizerDemo from './SoundRandomizerDemo'
 
 interface ProjectItemProps {
@@ -35,52 +44,78 @@ function ProjectItem({
 
   return (
     <div className={`project-item ${hasLeft ? '' : 'project-item--centered'}`}>
-      {hasLeft && (
-        mockUpComponent
-          ? <div className="left">{mockUpComponent}</div>
-          : (
-            <Parallax speed={5} scale={[0.9, 1.2]}>
-              <div className="left">
-                <img src={mockUpImage} alt="" />
-              </div>
-            </Parallax>
-          )
-      )}
+      {hasLeft &&
+        (mockUpComponent ? (
+          <div className="left">{mockUpComponent}</div>
+        ) : (
+          <Parallax speed={5} scale={[0.9, 1.2]}>
+            <div className="left">
+              <img src={mockUpImage} alt="" />
+            </div>
+          </Parallax>
+        ))}
 
       <div className="right">
-        <div className="logo">
-          {logoComponent
-            ? <Parallax translateY={['-20px', '10px']} opacity={[0.4, 1]} easing="easeOutQuad">
+        {(logoComponent || logoImage) && (
+          <div className="logo">
+            {logoComponent ? (
+              <Parallax
+                translateY={['-20px', '10px']}
+                opacity={[0.4, 1]}
+                easing="easeOutQuad"
+              >
                 {logoComponent}
               </Parallax>
-            : logoImage && (
-              <Parallax translateY={['-20px', '10px']} opacity={[0.4, 1]} easing="easeOutQuad">
-                <img src={logoImage} alt="" />
-              </Parallax>
-            )
-          }
-        </div>
+            ) : (
+              logoImage && (
+                <Parallax
+                  translateY={['-20px', '10px']}
+                  opacity={[0.4, 1]}
+                  easing="easeOutQuad"
+                >
+                  <img src={logoImage} alt="" />
+                </Parallax>
+              )
+            )}
+          </div>
+        )}
 
-        <Parallax translateY={['20px', '0px']} opacity={[0.3, 1]} easing="easeOutQuad">
-          <div className="desc">{description}</div>
-        </Parallax>
+        <p className="desc">{description}</p>
 
         {children}
 
         <div className="link-row">
           {urlGit && (
-            <a className="link-github" href={urlGit} target="_blank" rel="noopener noreferrer">
-              Voir Repo
+            <a
+              className="btn"
+              href={urlGit}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <FontAwesomeIcon icon={faGithub} />
+              Voir le repo
             </a>
           )}
           {urlGhPages && (
-            <a className="link-github" href={urlGhPages} target="_blank" rel="noopener noreferrer">
-              Visiter le Site
+            <a
+              className="btn"
+              href={urlGhPages}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+              Visiter le site
             </a>
           )}
           {urlGhPages2 && (
-            <a className="link-github" href={urlGhPages2} target="_blank" rel="noopener noreferrer">
-              Voir Projet 2
+            <a
+              className="btn"
+              href={urlGhPages2}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+              Voir projet 2
             </a>
           )}
         </div>
@@ -89,44 +124,155 @@ function ProjectItem({
   )
 }
 
+/** Un projet = un écran du défilement plein écran */
+function ProjectScreen({
+  kicker,
+  title,
+  titleImage,
+  children,
+}: {
+  kicker: string
+  title: string
+  titleImage?: string
+  children: ReactNode
+}) {
+  return (
+    <div className="project-screen snap-screen">
+      <div className="project-block">
+        <h3 className="project-section-label">
+          <span>
+            <span className="tilt-square" aria-hidden="true" />
+            {kicker}
+          </span>
+          {titleImage ? (
+            <img
+              className="project-section-label__logo"
+              src={titleImage}
+              alt={title}
+            />
+          ) : (
+            title
+          )}
+        </h3>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+const ssfItems: Realization[] = [
+  {
+    icon: faMagnifyingGlass,
+    metric: '46',
+    metricLabel: 'CVE détectées',
+    title: 'Scan d’images Trivy',
+    desc: 'Remontées par Trivy sur les images de base.',
+  },
+  {
+    icon: faCode,
+    metric: '19',
+    metricLabel: 'détections Semgrep',
+    title: 'SAST Semgrep',
+    desc: 'Remontées par l’analyse statique sur la CI elle-même.',
+  },
+  {
+    icon: faShieldHalved,
+    title: 'Image durcie',
+    desc: 'pip retiré de l’image finale pour réduire la surface d’attaque.',
+  },
+  {
+    icon: faCubes,
+    title: 'Infra as Code',
+    desc: 'Terraform provisionne un cluster Kubernetes local (kind), état stocké dans Kubernetes.',
+  },
+  {
+    icon: faLock,
+    title: 'Pod Security Standards',
+    desc: 'Namespaces Kubernetes configurés en mode « restricted ».',
+  },
+  {
+    icon: faBoxArchive,
+    title: 'Registry GHCR',
+    desc: 'Images publiées sur GitHub Container Registry, image du nœud épinglée par digest.',
+  },
+]
+
+const ssfSteps: WorkflowStep[] = [
+  {
+    icon: <span className="step-emoji">💻</span>,
+    label: 'Code',
+    desc: 'React · FastAPI',
+  },
+  {
+    icon: <span className="step-emoji">🔍</span>,
+    label: 'SAST',
+    desc: 'Semgrep',
+  },
+  {
+    icon: <span className="step-emoji">🐳</span>,
+    label: 'Build',
+    desc: 'Image Docker',
+  },
+  {
+    icon: <span className="step-emoji">🛡️</span>,
+    label: 'Scan',
+    desc: 'Trivy',
+  },
+  {
+    icon: <span className="step-emoji">📦</span>,
+    label: 'Registry',
+    desc: 'GHCR',
+  },
+  {
+    icon: <span className="step-emoji">☸️</span>,
+    label: 'Deploy',
+    desc: 'Terraform → kind',
+  },
+]
+
 function Project() {
   return (
     <div className="container-project">
-      <h1 className="title-container">Projets</h1>
+      <h2 id="projects-title" className="visually-hidden">
+        Projets
+      </h2>
 
-      <div className="project-block">
-        <p className="project-section-label">
-          <span>Emploi actuel</span>
-          Sinéliance
-        </p>
+      <ProjectScreen
+        kicker="Emploi actuel"
+        title="Sinéliance"
+        titleImage={sinelianceLogo}
+      >
         <ProjectItem
-          logoImage={sinelianceLogo}
           description="Sinéliance accompagne les entreprises dans la préservation et la transmission de leurs savoir-faire critiques. Le site vitrine présente les différentes offres et expertises pour éviter la perte de compétences et optimiser la gestion des connaissances."
           urlGhPages="https://www.sineliance.fr"
         >
-          <Realizations />
-          <WorkflowDiagram />
+          <Realizations subtitle="Mes réalisations" hideSubtitle />
         </ProjectItem>
-      </div>
+      </ProjectScreen>
 
-      <div className="project-block">
-        <p className="project-section-label">
-          <span>Projet personnel</span>
-          Sound Randomizer
-        </p>
+      <ProjectScreen kicker="Projet personnel" title="Secure Software Factory">
+        <ProjectItem
+          description="Une usine logicielle sécurisée de bout en bout, 100 % locale. L'application est volontairement simple : tout l'effort porte sur la chaîne de sécurité, du commit au cluster Kubernetes."
+          urlGit="https://github.com/tunsay/secure-software-factory"
+        >
+          <Realizations
+            subtitle="Ce que la chaîne a trouvé et durci"
+            items={ssfItems}
+            layout="split"
+            hideSubtitle
+          />
+          <WorkflowDiagram title="Ma chaîne DevSecOps" steps={ssfSteps} />
+        </ProjectItem>
+      </ProjectScreen>
+
+      <ProjectScreen kicker="Projet personnel" title="Sound Randomizer">
         <ProjectItem
           mockUpComponent={<SoundRandomizerDemo />}
-          logoComponent={
-            <div className="sound-logo">
-              <FontAwesomeIcon icon={faVolumeHigh} />
-              <span>Sound Randomizer</span>
-            </div>
-          }
           description="Sélectionnez un dossier contenant des fichiers MP3 et le programme lancera automatiquement les pistes audio de façon aléatoire, dans un intervalle de temps configurable. Un projet personnel né d'un besoin réel."
           urlGit="https://github.com/tunsay/Sound_Randomizer"
           urlGhPages="https://tunsay.github.io/Sound_Randomizer/"
         />
-      </div>
+      </ProjectScreen>
     </div>
   )
 }

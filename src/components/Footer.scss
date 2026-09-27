@@ -1,16 +1,34 @@
 .footer {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 100%;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 85%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.5rem 0 2rem;
+  border-top: 1px solid var(--line);
+  scroll-snap-align: end;
 }
 
-.footer p {
-  font-weight: 100;
+.footer p,
+.footer__top {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+.footer__top {
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: var(--text);
+  }
 }
 
 @media screen and (max-width: 1024px) {
-  .footer p {
-    font-size: small;
+  .footer {
+    width: 90%;
   }
 }
