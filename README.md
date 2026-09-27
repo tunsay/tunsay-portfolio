@@ -1,46 +1,29 @@
-# Getting Started with Create React App
+# Tuna Saygili — Portfolio
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+**Expert en sécurité applicative & développeur full stack**
 
-## Available Scripts
+👉 **[tunsay.github.io/tunsay-portfolio](https://tunsay.github.io/tunsay-portfolio)**
 
-In the project directory, you can run:
+---
 
-### `npm start`
+## Qui suis-je ?
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+Expert en cybersécurité, je sécurise, j’audite et j’analyse les systèmes avec une approche concrète et orientée résultats : audits applicatifs, OWASP, tests de sécurité, gestion des risques.
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+Aujourd’hui chez [Sinéliance](https://www.sineliance.fr), où je suis passé de l’alternance au CDI, et diplômé d’un Bac+5 *Expert en sécurité des développements informatiques* (LiveCampus, RNCP niveau 7).
 
-### `npm test`
+## Ce que vous trouverez sur le site
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+- **À propos** : mon parcours et ma façon de travailler
+- **Expertises** : DevSecOps & CI/CD, sécurité applicative, conformité & normes
+- **Réalisations** : ce que j’ai mis en place en entreprise, de la CI/CD sécurisée aux nouvelles fonctionnalités
+- **Projets** :
+  - [Secure Software Factory](https://github.com/tunsay/secure-software-factory), une chaîne de livraison logicielle sécurisée de bout en bout
+  - [Sound Randomizer](https://tunsay.github.io/Sound_Randomizer/), à essayer directement dans le navigateur
+- **Compétences** et **CV** téléchargeable
+- **Contact** : formulaire protégé contre les robots
 
-### `npm run build`
+## Me retrouver
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
-
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
-
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
+- 💼 [LinkedIn](https://www.linkedin.com/in/tuna-saygili/)
+- 🐙 [GitHub](https://github.com/tunsay)
