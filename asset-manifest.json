@@ -1,7 +1,7 @@
 {
   "files": {
     "main.css": "/tunsay-portfolio/static/css/main.aca1cb14.css",
-    "main.js": "/tunsay-portfolio/static/js/main.c7568a9b.js",
+    "main.js": "/tunsay-portfolio/static/js/main.a457054e.js",
     "static/js/453.3206973b.chunk.js": "/tunsay-portfolio/static/js/453.3206973b.chunk.js",
     "static/media/me.png": "/tunsay-portfolio/static/media/me.f3bfdd541821fccb90db.png",
     "static/media/Sineliance.svg": "/tunsay-portfolio/static/media/Sineliance.e8747aaf756771699a8ccedb6c345b97.svg",
@@ -15,11 +15,11 @@
     "static/media/cutive-mono-latin-ext-400-normal.woff": "/tunsay-portfolio/static/media/cutive-mono-latin-ext-400-normal.2b897b7bbfb16c5ae875.woff",
     "index.html": "/tunsay-portfolio/index.html",
     "main.aca1cb14.css.map": "/tunsay-portfolio/static/css/main.aca1cb14.css.map",
-    "main.c7568a9b.js.map": "/tunsay-portfolio/static/js/main.c7568a9b.js.map",
+    "main.a457054e.js.map": "/tunsay-portfolio/static/js/main.a457054e.js.map",
     "453.3206973b.chunk.js.map": "/tunsay-portfolio/static/js/453.3206973b.chunk.js.map"
   },
   "entrypoints": [
     "static/css/main.aca1cb14.css",
-    "static/js/main.c7568a9b.js"
+    "static/js/main.a457054e.js"
   ]
 }
