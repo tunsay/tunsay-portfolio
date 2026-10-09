@@ -19,6 +19,7 @@ Aujourd’hui chez [Sinéliance](https://www.sineliance.fr), où je suis passé 
 - **Réalisations** : ce que j’ai mis en place en entreprise, de la CI/CD sécurisée aux nouvelles fonctionnalités
 - **Projets** :
   - [Secure Software Factory](https://github.com/tunsay/secure-software-factory), une chaîne de livraison logicielle sécurisée de bout en bout
+  - [AppSec Lab](https://github.com/tunsay/appsec-lab), un lab OWASP : application modélisée, exploitée, corrigée et protégée par un pipeline DevSecOps
   - [Sound Randomizer](https://tunsay.github.io/Sound_Randomizer/), à essayer directement dans le navigateur
 - **Compétences** et **CV** téléchargeable
 - **Contact** : formulaire protégé contre les robots

@@ -230,6 +230,76 @@ const ssfSteps: WorkflowStep[] = [
   },
 ]
 
+const appsecItems: Realization[] = [
+  {
+    icon: faMagnifyingGlass,
+    metric: '12',
+    metricLabel: 'failles corrigées',
+    title: 'OWASP Top 10 (2025)',
+    desc: 'Exploitées puis corrigées, sur 8 catégories.',
+  },
+  {
+    icon: faCode,
+    metric: '14',
+    metricLabel: 'tests de sécurité',
+    title: 'Non-régression',
+    desc: 'Une faille réintroduite casse le pipeline.',
+  },
+  {
+    icon: faBoxArchive,
+    title: 'Dépendances : 25 CVE → 0',
+    desc: 'pip-audit, priorisation CVSS / EPSS / KEV.',
+  },
+  {
+    icon: faShieldHalved,
+    title: 'Threat model STRIDE',
+    desc: '9 menaces reliées à leurs mitigations.',
+  },
+  {
+    icon: faLock,
+    title: 'Security gates',
+    desc: 'Bloque l’actionnable, avertit sur l’incorrigeable.',
+  },
+  {
+    icon: faCubes,
+    title: 'Image durcie',
+    desc: 'Non-root, Gunicorn, base épinglée par digest.',
+  },
+]
+
+const appsecSteps: WorkflowStep[] = [
+  {
+    icon: <span className="step-emoji">🔑</span>,
+    label: 'Secrets',
+    desc: 'Gitleaks',
+  },
+  {
+    icon: <span className="step-emoji">🔍</span>,
+    label: 'SAST',
+    desc: 'Semgrep',
+  },
+  {
+    icon: <span className="step-emoji">📦</span>,
+    label: 'SCA',
+    desc: 'pip-audit',
+  },
+  {
+    icon: <span className="step-emoji">🧪</span>,
+    label: 'Tests',
+    desc: 'pytest',
+  },
+  {
+    icon: <span className="step-emoji">🛡️</span>,
+    label: 'Image',
+    desc: 'Trivy',
+  },
+  {
+    icon: <span className="step-emoji">🕷️</span>,
+    label: 'DAST',
+    desc: 'OWASP ZAP',
+  },
+]
+
 function Project() {
   return (
     <div className="container-project">
@@ -262,6 +332,21 @@ function Project() {
             hideSubtitle
           />
           <WorkflowDiagram title="Ma chaîne DevSecOps" steps={ssfSteps} />
+        </ProjectItem>
+      </ProjectScreen>
+
+      <ProjectScreen kicker="Projet personnel" title="AppSec Lab">
+        <ProjectItem
+          description="Un lab de sécurité applicative de bout en bout : une application Flask volontairement vulnérable, modélisée, exploitée, corrigée puis protégée par un pipeline DevSecOps et des tests de non-régression."
+          urlGit="https://github.com/tunsay/appsec-lab"
+        >
+          <Realizations
+            subtitle="Ce que le lab a démontré"
+            items={appsecItems}
+            layout="split"
+            hideSubtitle
+          />
+          <WorkflowDiagram title="Mon pipeline DevSecOps" steps={appsecSteps} />
         </ProjectItem>
       </ProjectScreen>
 
