@@ -57,6 +57,19 @@
   }
 }
 
+/* Sans bordure ni ombre au survol (bloc Sinéliance) */
+.project-block.project-block--plain {
+  &::before {
+    display: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      box-shadow: none;
+    }
+  }
+}
+
 /* ── En-tête du projet ───────────────────────────── */
 
 .project-section-label {

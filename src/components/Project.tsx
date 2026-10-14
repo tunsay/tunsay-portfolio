@@ -16,6 +16,7 @@ import sinelianceLogo from '../assets/Sineliance.svg'
 import WorkflowDiagram, { WorkflowStep } from './WorkflowDiagram'
 import Realizations, { Realization } from './Realizations'
 import SoundRandomizerDemo from './SoundRandomizerDemo'
+import ProjectTeaser from './ProjectTeaser'
 
 interface ProjectItemProps {
   mockUpImage?: string
@@ -129,16 +130,19 @@ function ProjectScreen({
   kicker,
   title,
   titleImage,
+  plain = false,
   children,
 }: {
   kicker: string
   title: string
   titleImage?: string
+  /** Sans bordure ni ombre au survol */
+  plain?: boolean
   children: ReactNode
 }) {
   return (
     <div className="project-screen snap-screen">
-      <div className="project-block">
+      <div className={`project-block${plain ? ' project-block--plain' : ''}`}>
         <h3 className="project-section-label">
           <span>
             <span className="tilt-square" aria-hidden="true" />
@@ -311,13 +315,16 @@ function Project() {
         kicker="Emploi actuel"
         title="Sinéliance"
         titleImage={sinelianceLogo}
+        plain
       >
-        <ProjectItem
-          description="Sinéliance accompagne les entreprises dans la préservation et la transmission de leurs savoir-faire critiques. Le site vitrine présente les différentes offres et expertises pour éviter la perte de compétences et optimiser la gestion des connaissances."
-          urlGhPages="https://www.sineliance.fr"
-        >
-          <Realizations subtitle="Mes réalisations" hideSubtitle />
-        </ProjectItem>
+        <ProjectTeaser>
+          <ProjectItem
+            description="Sinéliance accompagne les entreprises dans la préservation et la transmission de leurs savoir-faire critiques. Le site vitrine présente les différentes offres et expertises pour éviter la perte de compétences et optimiser la gestion des connaissances."
+            urlGhPages="https://www.sineliance.fr"
+          >
+            <Realizations subtitle="Mes réalisations" hideSubtitle />
+          </ProjectItem>
+        </ProjectTeaser>
       </ProjectScreen>
 
       <ProjectScreen kicker="Projet personnel" title="Secure Software Factory">
