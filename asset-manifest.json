@@ -1,25 +1,33 @@
 {
   "files": {
-    "main.css": "/tunsay-portfolio/static/css/main.7d378928.css",
-    "main.js": "/tunsay-portfolio/static/js/main.a65deac6.js",
+    "main.css": "/tunsay-portfolio/static/css/main.06c48833.css",
+    "main.js": "/tunsay-portfolio/static/js/main.2bd841ec.js",
     "static/js/453.3206973b.chunk.js": "/tunsay-portfolio/static/js/453.3206973b.chunk.js",
     "static/media/me.png": "/tunsay-portfolio/static/media/me.f3bfdd541821fccb90db.png",
     "static/media/Sineliance.svg": "/tunsay-portfolio/static/media/Sineliance.e8747aaf756771699a8ccedb6c345b97.svg",
     "static/media/bricolage-grotesque-latin-standard-normal.woff2": "/tunsay-portfolio/static/media/bricolage-grotesque-latin-standard-normal.e956cf557f2fb3fb7bed.woff2",
     "static/media/bricolage-grotesque-latin-ext-standard-normal.woff2": "/tunsay-portfolio/static/media/bricolage-grotesque-latin-ext-standard-normal.a84345800ca1888afc1e.woff2",
     "static/media/sound-randomizer-screenshot.png": "/tunsay-portfolio/static/media/sound-randomizer-screenshot.10525a5bb96f2adc2ec2.png",
+    "static/media/pose-4.webp": "/tunsay-portfolio/static/media/pose-4.59bf677afefbc067f4bb.webp",
+    "static/media/pose-6.webp": "/tunsay-portfolio/static/media/pose-6.9f760da992dfa159e6ea.webp",
+    "static/media/pose-3.webp": "/tunsay-portfolio/static/media/pose-3.cf83de089d92931e4595.webp",
+    "static/media/pose-5.webp": "/tunsay-portfolio/static/media/pose-5.73ac9f4f346ee8167a58.webp",
+    "static/media/pose-1.webp": "/tunsay-portfolio/static/media/pose-1.e75afc5e3bf8bf805b88.webp",
     "static/media/bricolage-grotesque-vietnamese-standard-normal.woff2": "/tunsay-portfolio/static/media/bricolage-grotesque-vietnamese-standard-normal.315cef462476639efb58.woff2",
+    "static/media/pose-1m.webp": "/tunsay-portfolio/static/media/pose-1m.af326e796361866f3355.webp",
+    "static/media/pose-3m.webp": "/tunsay-portfolio/static/media/pose-3m.b8a1e7ecbdefdd5737e7.webp",
     "static/media/cutive-mono-latin-400-normal.woff2": "/tunsay-portfolio/static/media/cutive-mono-latin-400-normal.4c9c9e99e165fb2515b3.woff2",
+    "static/media/pose-2.webp": "/tunsay-portfolio/static/media/pose-2.2c78271ff5eafac55638.webp",
     "static/media/cutive-mono-latin-ext-400-normal.woff2": "/tunsay-portfolio/static/media/cutive-mono-latin-ext-400-normal.97c46d4da3071f67b4ca.woff2",
     "static/media/cutive-mono-latin-400-normal.woff": "/tunsay-portfolio/static/media/cutive-mono-latin-400-normal.c033da0857b87a68c0df.woff",
     "static/media/cutive-mono-latin-ext-400-normal.woff": "/tunsay-portfolio/static/media/cutive-mono-latin-ext-400-normal.2b897b7bbfb16c5ae875.woff",
     "index.html": "/tunsay-portfolio/index.html",
-    "main.7d378928.css.map": "/tunsay-portfolio/static/css/main.7d378928.css.map",
-    "main.a65deac6.js.map": "/tunsay-portfolio/static/js/main.a65deac6.js.map",
+    "main.06c48833.css.map": "/tunsay-portfolio/static/css/main.06c48833.css.map",
+    "main.2bd841ec.js.map": "/tunsay-portfolio/static/js/main.2bd841ec.js.map",
     "453.3206973b.chunk.js.map": "/tunsay-portfolio/static/js/453.3206973b.chunk.js.map"
   },
   "entrypoints": [
-    "static/css/main.7d378928.css",
-    "static/js/main.a65deac6.js"
+    "static/css/main.06c48833.css",
+    "static/js/main.2bd841ec.js"
   ]
 }
