@@ -31,10 +31,10 @@ export const HERO: Record<Mode, HeroContent> = {
   // Textes provisoires : à réécrire quand le contenu de la partie loisirs sera arrêté
   hobby: {
     watermark: 'hobby',
-    name: 'Tuna',
+    name: 'Tuna Saygili',
     role: 'Quand je ne code pas',
     pitch:
-      'En dehors du travail, j’aime les jeux vidéo : Metal Gear Solid et Zelda font partie de mes références. Cette page raconte un peu plus ce que j’aime dans la vie de tous les jours.',
+      'En dehors du travail, j’aime les jeux vidéo : Les jeux-vidéos font partie de mes hobby préférés. Cette page raconte un peu plus ce que j’aime dans la vie de tous les jours.',
     marquee:
       'Passionné - Curieux - Jeux vidéo - Metal Gear Solid - Zelda -',
   },
