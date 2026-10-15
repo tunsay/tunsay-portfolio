@@ -1,9 +1,9 @@
 {
   "files": {
     "main.css": "/tunsay-portfolio/static/css/main.ab71be09.css",
-    "main.js": "/tunsay-portfolio/static/js/main.144db491.js",
-    "static/css/436.7ca5817e.chunk.css": "/tunsay-portfolio/static/css/436.7ca5817e.chunk.css",
-    "static/js/436.2366989a.chunk.js": "/tunsay-portfolio/static/js/436.2366989a.chunk.js",
+    "main.js": "/tunsay-portfolio/static/js/main.b713bdab.js",
+    "static/css/436.8a3095e4.chunk.css": "/tunsay-portfolio/static/css/436.8a3095e4.chunk.css",
+    "static/js/436.d374ef49.chunk.js": "/tunsay-portfolio/static/js/436.d374ef49.chunk.js",
     "static/js/139.555d71c7.chunk.js": "/tunsay-portfolio/static/js/139.555d71c7.chunk.js",
     "static/js/57.4e7a1359.chunk.js": "/tunsay-portfolio/static/js/57.4e7a1359.chunk.js",
     "static/js/316.3954c61a.chunk.js": "/tunsay-portfolio/static/js/316.3954c61a.chunk.js",
@@ -51,14 +51,14 @@
     "static/media/logo-konami.png": "/tunsay-portfolio/static/media/logo-konami.fb3d060faa9edfa29b2b.png",
     "index.html": "/tunsay-portfolio/index.html",
     "main.ab71be09.css.map": "/tunsay-portfolio/static/css/main.ab71be09.css.map",
-    "main.144db491.js.map": "/tunsay-portfolio/static/js/main.144db491.js.map",
-    "436.7ca5817e.chunk.css.map": "/tunsay-portfolio/static/css/436.7ca5817e.chunk.css.map",
-    "436.2366989a.chunk.js.map": "/tunsay-portfolio/static/js/436.2366989a.chunk.js.map",
+    "main.b713bdab.js.map": "/tunsay-portfolio/static/js/main.b713bdab.js.map",
+    "436.8a3095e4.chunk.css.map": "/tunsay-portfolio/static/css/436.8a3095e4.chunk.css.map",
+    "436.d374ef49.chunk.js.map": "/tunsay-portfolio/static/js/436.d374ef49.chunk.js.map",
     "485.405a4243.chunk.js.map": "/tunsay-portfolio/static/js/485.405a4243.chunk.js.map",
     "453.c8758d88.chunk.js.map": "/tunsay-portfolio/static/js/453.c8758d88.chunk.js.map"
   },
   "entrypoints": [
     "static/css/main.ab71be09.css",
-    "static/js/main.144db491.js"
+    "static/js/main.b713bdab.js"
   ]
 }
