@@ -34,7 +34,7 @@ export const HERO: Record<Mode, HeroContent> = {
     name: 'Tuna Saygili',
     role: 'Quand je ne code pas',
     pitch:
-      'En dehors du travail, j’aime les jeux vidéo : Les jeux-vidéos font partie de mes hobby préférés. Cette page raconte un peu plus ce que j’aime dans la vie de tous les jours.',
+      'En dehors du travail, j’aime les jeux vidéo : ils font partie de mes hobbies préférés. Cette page raconte un peu plus ce que j’aime dans la vie de tous les jours.',
     marquee:
       'Passionné - Curieux - Jeux vidéo - Metal Gear Solid - Zelda -',
   },

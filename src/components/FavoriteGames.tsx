@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, KeyboardEvent } from 'react'
+import { CSSProperties, useCallback, useEffect, useRef, useState, KeyboardEvent } from 'react'
+import { Parallax, ParallaxProvider } from 'react-scroll-parallax'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faChevronLeft, faChevronRight } from '@fortawesome/free-solid-svg-icons'
 import { games, IGDB_CREDIT } from '../data/games.generated'
@@ -16,6 +17,18 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 const DRAG_THRESHOLD = 0.12
 
 /**
+ * Parallaxe horizontal : décalage de chaque couche pendant qu'une diapositive traverse l'écran
+ * (0 quand elle est bien centrée). Le fond bouge le moins, le fondu en diagonale un peu plus,
+ * les textes le plus : ils paraissent devant. Aucun débordement nécessaire : le vide laissé par une
+ * couche décalée est toujours du côté de la diapositive qui n'est pas visible.
+ */
+const LAYER: Record<'media' | 'shade' | 'text', [string, string]> = {
+  media: ['-20vw', '20vw'],
+  shade: ['-11vw', '11vw'],
+  text: ['22vw', '-22vw'],
+}
+
+/**
  * Numéro de diapositive toujours valide. Quand la piste n'a plus de largeur (affichage qui
  * change, section masquée), scrollLeft / clientWidth vaut NaN : sans cette borne,
  * games[NaN] est undefined et toute la page plante.
@@ -23,7 +36,15 @@ const DRAG_THRESHOLD = 0.12
 const clampIndex = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(games.length - 1, Math.round(n))) : 0)
 
 function FavoriteGames() {
-  const trackRef = useRef<HTMLDivElement>(null)
+  const trackRef = useRef<HTMLDivElement | null>(null)
+  // la piste sert aussi de conteneur de défilement au parallaxe (horizontal)
+  const [trackEl, setTrackEl] = useState<HTMLDivElement | null>(null)
+  // largeur d'une diapositive : le parallaxe est calé sur la position de défilement de chacune
+  const [slideW, setSlideW] = useState(0)
+  const setTrack = useCallback((el: HTMLDivElement | null) => {
+    trackRef.current = el
+    setTrackEl(el)
+  }, [])
   const [active, setActive] = useState(0)
   // Dernière diapositive visée : deux clics rapides sur « suivant » doivent avancer de deux crans,
   // même si le défilement fluide du premier n'est pas fini (l'état `active` n'est mis à jour
@@ -60,6 +81,7 @@ function FavoriteGames() {
     if (!track) return
     let frame = 0
     const sync = () => {
+      setSlideW((w) => (w === track.clientWidth ? w : track.clientWidth))
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
         // piste sans largeur (section masquée, changement d'affichage) : on garde la diapositive actuelle
@@ -151,8 +173,10 @@ function FavoriteGames() {
   }
 
   const current = games[clampIndex(active)]
+  const reduced = prefersReducedMotion()
 
   return (
+    <ParallaxProvider scrollAxis="horizontal" scrollContainer={trackEl ?? undefined} isDisabled={reduced}>
     <section
       className="games"
       id="jeux"
@@ -163,7 +187,7 @@ function FavoriteGames() {
       </h2>
 
       <div
-        ref={trackRef}
+        ref={setTrack}
         className="games__track"
         role="region"
         aria-roledescription="carrousel"
@@ -173,6 +197,8 @@ function FavoriteGames() {
       >
         {games.map((g, i) => {
           const bullets = loved[g.rank] ?? []
+          // couches centrées (décalage nul) quand la diapositive i est bien en place : défilement i × largeur
+          const range = slideW ? { startScroll: (i - 1) * slideW, endScroll: (i + 1) * slideW } : {}
           const near = i <= active + 1 // la diapositive affichée et la suivante : les autres attendent
           return (
             <div
@@ -183,16 +209,16 @@ function FavoriteGames() {
               aria-roledescription="diapositive"
               aria-label={`${i + 1} sur ${games.length} : numéro ${g.rank}, ${g.title}`}
             >
-              <div className="game-slide__media" aria-hidden="true">
+              <Parallax className="game-slide__media" translateX={LAYER.media} {...range} aria-hidden="true">
                 {g.background === 'cover' && (
                   <img className="game-slide__img game-slide__img--backdrop" src={g.image.src} alt="" loading={near ? 'eager' : 'lazy'} decoding="async" draggable={false} />
                 )}
                 <img className="game-slide__img game-slide__img--main" src={g.image.src} alt="" loading={near ? 'eager' : 'lazy'} decoding="async" draggable={false} />
-              </div>
-              <div className="game-slide__shade" aria-hidden="true" />
+              </Parallax>
+              <Parallax className="game-slide__shade" translateX={LAYER.shade} {...range} aria-hidden="true" />
 
               <div className="game-slide__content">
-                <div className="game-slide__intro">
+                <Parallax className="game-slide__intro" translateX={LAYER.text} {...range}>
                   <p className="game-slide__kicker">
                     <span className="tilt-square" aria-hidden="true" />
                     Mes jeux préférés
@@ -239,16 +265,22 @@ function FavoriteGames() {
                       </dd>
                     </div>
                   </dl>
-                </div>
+                </Parallax>
 
-                <div className="game-slide__loved">
-                  <h4>Ce que j’ai adoré</h4>
+                <Parallax className="game-slide__loved" translateX={LAYER.text} {...range}>
+                  <h4>
+                    <span className="visually-hidden">Ce que j’ai adoré</span>
+                    <span aria-hidden="true">+</span>
+                  </h4>
                   <ul>
                     {bullets.map((b, n) => (
-                      <li key={n}>{b}</li>
+                      // --i : rang de la ligne, pour les faire arriver l'une après l'autre
+                      <li key={n} style={{ '--i': n } as CSSProperties}>
+                        {b}
+                      </li>
                     ))}
                   </ul>
-                </div>
+                </Parallax>
               </div>
             </div>
           )
@@ -299,6 +331,7 @@ function FavoriteGames() {
         Numéro {current.rank} : {current.title}
       </p>
     </section>
+    </ParallaxProvider>
   )
 }
 

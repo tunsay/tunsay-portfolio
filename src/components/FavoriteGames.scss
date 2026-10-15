@@ -75,6 +75,9 @@
   pointer-events: none;
 }
 
+// Parallaxe horizontal (voir LAYER dans le composant) : les couches glissent légèrement pendant
+// qu'une diapositive traverse l'écran. Pas de débordement : le décalage d'une couche ne dépasse jamais
+// la part de la diapositive qui est hors écran, donc aucun bord n'apparaît.
 .game-slide__media {
   z-index: -2;
 }
@@ -153,6 +156,12 @@
 .game-slide.is-active .game-slide__content {
   opacity: 1;
   transform: none;
+}
+
+.game-slide.is-active .game-slide__loved li {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(0.35s + var(--i, 0) * 0.14s);
 }
 
 .game-slide__intro {
@@ -270,30 +279,52 @@
   grid-row: 2;
   align-self: end;
   justify-self: end;
-  // la carte prend toute la largeur de sa colonne : c'est le cœur de l'écran, pas une note
+  // pas de carte : le texte se pose sur le fond assombri, avec seulement une ombre ovale très
+  // légère derrière pour garder les puces lisibles sur les images claires
+  position: relative;
+  isolation: isolate;
   width: min(100%, 680px);
   padding: clamp(18px, 3.4vh, 34px) clamp(20px, 2.4vw, 40px);
-  border-radius: 18px;
-  background: rgb(var(--bg-rgb) / 0.62);
-  box-shadow: 0 14px 44px rgb(0 0 0 / 0.35);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  text-shadow: 0 1px 14px rgb(var(--bg-rgb) / 0.9);
 
-  // sur une jaquette, la carte recouvre le bas de l'image : presque opaque, pour que le titre
-  // de la jaquette ne transparaisse pas en filigrane derrière les puces, et plus étroite
-  // pour laisser voir le plus possible de la jaquette
-  .game-slide[data-bg='cover'] & {
-    width: min(100%, 540px);
-    background: rgb(var(--bg-rgb) / 0.86);
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -18% -14%;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgb(var(--bg-rgb) / 0.5),
+      rgb(var(--bg-rgb) / 0.28) 55%,
+      rgb(var(--bg-rgb) / 0)
+    );
+    pointer-events: none;
   }
 
+  // sur une jaquette (qui recouvre le bas de l'image) l'ombre est un peu plus dense
+  .game-slide[data-bg='cover'] & {
+    width: min(100%, 540px);
+
+    &::before {
+      inset: -26% -22%;
+      background: radial-gradient(
+        closest-side,
+        rgb(var(--bg-rgb) / 0.92),
+        rgb(var(--bg-rgb) / 0.78) 55%,
+        rgb(var(--bg-rgb) / 0)
+      );
+    }
+  }
+
+  // le titre est un « + » en gras, couleur d'accent, centré (le texte reste lu par les lecteurs d'écran)
   h4 {
-    margin: 0 0 clamp(10px, 2vh, 20px);
-    font-size: clamp(1.35rem, 3.4vh, 2.1rem);
-    font-weight: 700;
-    font-stretch: 78%;
-    line-height: 1.05;
-    letter-spacing: -0.01em;
+    margin: 0 0 clamp(8px, 1.8vh, 18px);
+    font-size: clamp(4.5rem, 12vh, 7rem);
+    font-weight: 900;
+    line-height: 0.7;
+    text-align: center;
+    color: var(--accent);
   }
 
   ul {
@@ -306,6 +337,11 @@
 
   li {
     position: relative;
+    // chaque ligne arrive de la droite, l'une après l'autre, quand la diapositive devient active
+    opacity: 0;
+    transform: translateX(56px);
+    transition: opacity 0.5s $ease-out, transform 0.7s $ease-out;
+    transition-delay: 0s;
     padding-left: 1.6rem;
     font-size: clamp(1rem, 2.3vh, 1.35rem);
     line-height: 1.35;
@@ -499,7 +535,7 @@
 
     h4 {
       margin-bottom: 12px;
-      font-size: 1.5rem;
+      font-size: 4.5rem;
     }
 
     ul {
@@ -560,6 +596,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .game-slide__content {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .game-slide__loved li {
     opacity: 1;
     transform: none;
     transition: none;
