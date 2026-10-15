@@ -1,11 +1,16 @@
+import { lazy, Suspense } from 'react'
 import About from './About'
 import Contact from './Contact'
 import Home from './Home'
 import Project from './Project'
+import SectionBoundary from './SectionBoundary'
 import Skills from './Skills'
 import { useMode } from './ModeContext'
 import './Main.scss'
 // import ParralaxSoccer from './ParralaxSoccer'
+
+// Partie loisirs (en cours) : chargée à part, les visiteurs côté job n'en paient pas le poids
+const FavoriteGames = lazy(() => import('./FavoriteGames'))
 
 function Main() {
   const { mode } = useMode()
@@ -31,8 +36,14 @@ function Main() {
         <section className="home" id="home">
           <Home />
         </section>
-        {/* La partie loisirs n'a pour l'instant que l'écran d'accueil : le reste
-            est propre à la partie job */}
+        {/* Partie loisirs : l'accueil puis le top 10 des jeux. Le reste est propre à la partie job */}
+        {mode === 'hobby' && (
+          <SectionBoundary>
+            <Suspense fallback={null}>
+              <FavoriteGames />
+            </Suspense>
+          </SectionBoundary>
+        )}
         {mode === 'job' && (
           <>
             <section

@@ -1,0 +1,12 @@
+[
+  { "rank": 1, "igdbId": 379, "developer": "Konami", "bg": "art" },
+  { "rank": 2, "igdbId": 481, "bg": "art" },
+  { "rank": 3, "igdbId": 421, "developer": "Square", "bg": "cover" },
+  { "rank": 4, "igdbId": 1030, "developer": "Nintendo EAD", "bg": "cover" },
+  { "rank": 5, "igdbId": 974, "developer": "Capcom", "bg": "art" },
+  { "rank": 6, "igdbId": 1128, "developer": "Konami", "bg": "cover" },
+  { "rank": 7, "igdbId": 1105, "bg": "art" },
+  { "rank": 8, "igdbId": 1942, "platform": "PC", "publisher": "CD Projekt", "bg": "art" },
+  { "rank": 9, "igdbId": 119133, "platform": "PC", "bg": "art" },
+  { "rank": 10, "igdbId": 45181, "title": "Mass Effect Trilogy", "platform": "PC", "publisher": "Electronic Arts", "bg": "cover" }
+]

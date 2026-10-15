@@ -18,6 +18,9 @@
 .env.test.local
 .env.production.local
 
+# identifiants IGDB / Twitch (modèle : scripts/igdb.env.example)
+scripts/igdb.env
+
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

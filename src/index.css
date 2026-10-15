@@ -82,6 +82,8 @@
   --line: rgba(255, 255, 255, 0.1);
   --accent: #ff6b2c;
   --accent-soft: rgba(255, 107, 44, 0.14);
+  /* composantes du fond, pour y mettre de la transparence : rgb(var(--bg-rgb) / 0.5) */
+  --bg-rgb: 20 20 20;
   /* texte posé sur une surface --accent */
   --on-accent: #141414;
   /* capsule du header une fois la page défilée, menu mobile, carrés flottants, texte défilant */
@@ -111,6 +113,7 @@
 /* Ambiance « hobby » : bleu marine foncé, accent turquoise (≈ 9,5:1 sur le fond) */
 :root[data-mode='hobby'] {
   --bg: #0a1730;
+  --bg-rgb: 10 23 48;
   --bg-raised: #10213f;
   --text: #e8eefb;
   --text-muted: rgba(232, 238, 251, 0.7);

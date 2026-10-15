@@ -1,0 +1,572 @@
+@import './variables.scss';
+
+/* ── Mes jeux préférés ───────────────────────────────
+   Un écran par jeu (100svh), défilement horizontal du n° 10 au n° 1.
+   Le fond dépend du jeu (attribut data-bg de la diapositive, voir scripts/top-games.json) :
+     data-bg="art"   : illustration paysage IGDB en plein écran, assombrie
+     data-bg="cover" : jaquette entière en bandeau à droite, sur sa propre image floutée
+   Dans les deux cas, la même coupe en diagonale (haut gauche vers bas droite) fait la
+   place aux textes. */
+
+.games {
+  --pad-x: clamp(20px, 5vw, 96px);
+  // La coupe diagonale : du haut à gauche vers le bas à droite. Plus l'angle est petit,
+  // plus elle penche ; l'écart entre « plein » et « clair » règle la largeur du fondu.
+  --cut-angle: 62deg;
+  --cut-solid: 40%;
+  --cut-clear: 51%;
+
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  scroll-snap-align: start;
+}
+
+.games__track {
+  display: flex;
+  align-items: stretch;
+  min-height: inherit;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  // un balayage au bord ne doit pas déclencher « page précédente » du navigateur
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  cursor: grab;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -6px;
+  }
+
+  // pendant un glissé à la souris : pas d'accroche, elle reprend au relâchement
+  &.is-dragging {
+    scroll-snap-type: none;
+    cursor: grabbing;
+    user-select: none;
+  }
+}
+
+/* ── Une diapositive ─────────────────────────────── */
+
+.game-slide {
+  position: relative;
+  isolation: isolate;
+  flex: 0 0 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.game-slide__media,
+.game-slide__shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.game-slide__media {
+  z-index: -2;
+}
+
+// Assombrit le fond et le fond en diagonale (de haut en bas, vers la droite) pour
+// laisser la place aux textes, en haut à gauche ; un voile en bas porte les commandes.
+.game-slide__shade {
+  z-index: -1;
+  background:
+    linear-gradient(
+      var(--cut-angle),
+      rgb(var(--bg-rgb) / 0.97) 0%,
+      rgb(var(--bg-rgb) / 0.94) var(--cut-solid),
+      rgb(var(--bg-rgb) / 0) var(--cut-clear)
+    ),
+    linear-gradient(to top, rgb(var(--bg-rgb) / 0.8), rgb(var(--bg-rgb) / 0) 30%),
+    linear-gradient(to bottom, rgb(var(--bg-rgb) / 0.55), rgb(var(--bg-rgb) / 0) 20%);
+}
+
+.game-slide__img {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+// illustration paysage en plein écran
+.game-slide[data-bg='art'] .game-slide__img--main {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.8) saturate(1.05);
+}
+
+// jaquette entière en bandeau, sur sa propre image floutée et assombrie
+.game-slide[data-bg='cover'] {
+  .game-slide__img--backdrop {
+    inset: -8%;
+    width: 116%;
+    height: 116%;
+    object-fit: cover;
+    filter: blur(36px) brightness(0.4) saturate(1.25);
+  }
+
+  .game-slide__img--main {
+    top: 0;
+    right: 0;
+    width: auto;
+    height: 100%;
+    max-width: 66%;
+    object-fit: cover;
+    filter: brightness(0.88);
+    // même coupe que le fond, appliquée au bord gauche de la jaquette
+    -webkit-mask-image: linear-gradient(var(--cut-angle), transparent 34%, #000 46%);
+    mask-image: linear-gradient(var(--cut-angle), transparent 34%, #000 46%);
+  }
+}
+
+/* ── Contenu ─────────────────────────────────────── */
+
+.game-slide__content {
+  position: relative;
+  min-height: inherit;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  column-gap: clamp(24px, 4vw, 72px);
+  padding: clamp(84px, 12vh, 124px) var(--pad-x) clamp(76px, 12vh, 120px);
+  // la diapositive qui arrive se met au point, les autres restent en retrait
+  opacity: 0.3;
+  transform: translateX(28px);
+  transition: opacity 0.55s $ease-out, transform 0.7s $ease-out;
+}
+
+.game-slide.is-active .game-slide__content {
+  opacity: 1;
+  transform: none;
+}
+
+.game-slide__intro {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  align-self: start;
+  min-width: 0;
+}
+
+.game-slide__kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 clamp(6px, 1.6vh, 18px);
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--text-muted);
+}
+
+.game-slide__rank {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  margin: 0;
+  line-height: 0.8;
+}
+
+.game-slide__top {
+  margin-bottom: 0.5em;
+  font-size: clamp(0.9rem, 2vh, 1.15rem);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.game-slide__num {
+  font-size: clamp(5rem, 20vh, 13rem);
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 0.8;
+  letter-spacing: -0.04em;
+  color: var(--accent);
+}
+
+.game-slide__title {
+  margin: clamp(14px, 2.6vh, 28px) 0 clamp(16px, 3vh, 32px);
+  max-width: 18ch;
+  font-size: clamp(1.8rem, 5.4vh, 3.7rem);
+  font-weight: 700;
+  font-stretch: 78%;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.game-slide__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  gap: clamp(10px, 2vh, 20px) clamp(28px, 4vw, 64px);
+  margin: 0;
+
+  dt {
+    margin-bottom: 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+
+  dd {
+    margin: 0;
+    font-size: clamp(1rem, 2.3vh, 1.3rem);
+    font-weight: 500;
+    line-height: 1.25;
+  }
+}
+
+.game-slide__dev {
+  grid-column: 1 / -1;
+
+  dd {
+    display: flex;
+    align-items: center;
+  }
+}
+
+// le logo seul (son nom est en texte alternatif) ; en couleur, sauf les logos trop sombres
+// pour le fond marine (texte noir), affichés en blanc
+.game-slide__logo {
+  width: auto;
+  height: clamp(30px, 5.4vh, 54px);
+  max-width: 260px;
+  object-fit: contain;
+  object-position: left center;
+
+  &.is-dark {
+    filter: brightness(0) invert(1);
+    opacity: 0.92;
+  }
+
+  // logo compact (emblème + nom dessous, moins de 3 fois plus large que haut) : à hauteur égale
+  // il paraîtrait minuscule à côté des logos en bandeau
+  &.is-squarish {
+    height: clamp(46px, 9vh, 88px);
+  }
+}
+
+/* ── « Ce que j'ai adoré » ───────────────────────── */
+
+.game-slide__loved {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: end;
+  justify-self: end;
+  // la carte prend toute la largeur de sa colonne : c'est le cœur de l'écran, pas une note
+  width: min(100%, 680px);
+  padding: clamp(18px, 3.4vh, 34px) clamp(20px, 2.4vw, 40px);
+  border-radius: 18px;
+  background: rgb(var(--bg-rgb) / 0.62);
+  box-shadow: 0 14px 44px rgb(0 0 0 / 0.35);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+
+  // sur une jaquette, la carte recouvre le bas de l'image : presque opaque, pour que le titre
+  // de la jaquette ne transparaisse pas en filigrane derrière les puces, et plus étroite
+  // pour laisser voir le plus possible de la jaquette
+  .game-slide[data-bg='cover'] & {
+    width: min(100%, 540px);
+    background: rgb(var(--bg-rgb) / 0.86);
+  }
+
+  h4 {
+    margin: 0 0 clamp(10px, 2vh, 20px);
+    font-size: clamp(1.35rem, 3.4vh, 2.1rem);
+    font-weight: 700;
+    font-stretch: 78%;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+  }
+
+  ul {
+    display: grid;
+    gap: clamp(10px, 2vh, 20px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    position: relative;
+    padding-left: 1.6rem;
+    font-size: clamp(1rem, 2.3vh, 1.35rem);
+    line-height: 1.35;
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0.5em;
+      width: 0.5rem;
+      height: 0.5rem;
+      background: var(--accent);
+      transform: rotate(var(--tilt));
+    }
+  }
+}
+
+/* ── Commandes et mention IGDB ───────────────────── */
+
+.games__controls {
+  position: absolute;
+  z-index: 3;
+  left: var(--pad-x);
+  bottom: clamp(18px, 4vh, 40px);
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.games__arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgb(var(--bg-rgb) / 0.55);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline-offset: 3px;
+    border-radius: 50%;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .games__arrow:not(:disabled):hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+}
+
+.games__dots {
+  display: flex;
+  align-items: center;
+  margin-left: 0.5rem;
+}
+
+// zone de clic de 24 px, carré incliné de 9 px : le motif du site
+.games__dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+
+  &::before {
+    content: '';
+    width: 9px;
+    height: 9px;
+    background: var(--text-faint);
+    transform: rotate(var(--tilt));
+    transition: background-color 0.2s ease, transform 0.25s $ease-out;
+  }
+
+  &.is-active::before {
+    background: var(--accent);
+    transform: rotate(var(--tilt)) scale(1.5);
+  }
+
+  &:focus-visible {
+    outline-offset: -4px;
+  }
+}
+
+.games__credit {
+  position: absolute;
+  z-index: 3;
+  right: var(--pad-x);
+  bottom: clamp(18px, 4vh, 40px);
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--text-faint);
+
+  a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* ── Écrans plus petits ──────────────────────────── */
+
+// peu de hauteur sur ordinateur : on resserre pour ne rien couper
+@media (min-width: 901px) and (max-height: 760px) {
+  .game-slide__content {
+    padding-top: 78px;
+    padding-bottom: 72px;
+  }
+
+  .game-slide__num {
+    font-size: clamp(4rem, 17vh, 9rem);
+  }
+
+  .game-slide__loved {
+    padding-top: 16px;
+    padding-bottom: 16px;
+
+    h4 {
+      margin-bottom: 10px;
+    }
+
+    ul {
+      gap: 10px;
+    }
+  }
+}
+
+// tablette et téléphone : tout s'empile, l'image reste en haut
+@media (max-width: 900px) {
+  .game-slide__shade {
+    background:
+      linear-gradient(
+        to top,
+        rgb(var(--bg-rgb) / 0.98) 0%,
+        rgb(var(--bg-rgb) / 0.94) 56%,
+        rgb(var(--bg-rgb) / 0.55) 78%,
+        rgb(var(--bg-rgb) / 0) 100%
+      ),
+      linear-gradient(to bottom, rgb(var(--bg-rgb) / 0.6), rgb(var(--bg-rgb) / 0) 22%);
+  }
+
+  // la jaquette passe en tête de diapositive et se fond dans la suite
+  .game-slide[data-bg='cover'] .game-slide__img--main {
+    right: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    height: 70%;
+    object-position: 50% 0;
+    -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 40%, transparent 100%);
+  }
+
+  .game-slide__content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: end;
+    row-gap: 22px;
+    padding-top: 34vh;
+    padding-bottom: 96px;
+  }
+
+  .game-slide__intro,
+  .game-slide__loved {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .game-slide__loved,
+  .game-slide[data-bg='cover'] .game-slide__loved {
+    justify-self: stretch;
+    width: auto;
+    padding: 18px 20px;
+
+    h4 {
+      margin-bottom: 12px;
+      font-size: 1.5rem;
+    }
+
+    ul {
+      gap: 12px;
+    }
+
+    li {
+      font-size: 1.05rem;
+    }
+  }
+
+  .game-slide__num {
+    font-size: clamp(4.5rem, 16vw, 7rem);
+  }
+
+  .game-slide__title {
+    font-size: clamp(1.7rem, 7vw, 2.6rem);
+    max-width: none;
+  }
+
+  .game-slide__meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .games__credit {
+    left: var(--pad-x);
+    right: auto;
+    bottom: 70px;
+  }
+}
+
+// téléphone : les commandes doivent tenir dans la largeur (flèches et 10 pastilles)
+@media (max-width: 480px) {
+  .games__controls {
+    gap: 0.4rem;
+    right: var(--pad-x);
+  }
+
+  .games__arrow {
+    width: 40px;
+    height: 40px;
+  }
+
+  .games__dots {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 0.2rem;
+    justify-content: space-between;
+  }
+
+  .games__dot {
+    width: 100%;
+    max-width: 22px;
+    min-width: 14px;
+    height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-slide__content {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .games__arrow,
+  .games__dot::before {
+    transition: none;
+  }
+}
