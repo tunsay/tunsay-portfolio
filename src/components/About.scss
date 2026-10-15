@@ -103,10 +103,6 @@
   color: var(--text-muted);
 }
 
-.about-wrap .workflow-diagram {
-  margin-top: clamp(0.5rem, 3vh, 2.5rem);
-}
-
 @media screen and (max-width: 900px) {
   .about-grid {
     grid-template-columns: 1fr;
