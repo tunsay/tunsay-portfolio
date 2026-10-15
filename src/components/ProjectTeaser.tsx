@@ -7,6 +7,8 @@ import {
   useState,
 } from 'react'
 import TeaserScene, {
+  IDLE_POSE,
+  PoseKey,
   SCENE_TARGETS,
   SCENE_VIEWBOX,
   SCREEN_CENTER,
@@ -14,10 +16,10 @@ import TeaserScene, {
 import './ProjectTeaser.scss'
 
 /**
- * Scène d'introduction du bloc Sinéliance : un dev de dos devant son écran,
+ * Scène d'introduction du bloc Sinéliance : un dev de dos devant son PC,
  * entouré de six phrases reliées par de simples traits.
- * Au survol le personnage devient transparent ; au clic il disparaît, la vue
- * zoome sur l'écran et laisse place au bloc détaillé (`children`).
+ * Survoler une phrase fait tourner sa tête vers elle ; un clic zoome sur
+ * l'écran et laisse place au bloc détaillé (`children`).
  * Quand le bloc sort de l'écran, la scène revient et rejoue son animation.
  */
 
@@ -32,6 +34,8 @@ type Phrase = {
   y: number
   /** point du dessin où s'accroche le trait (voir SCENE_TARGETS) */
   target: string
+  /** pose du personnage quand la phrase est survolée : il la regarde */
+  pose: PoseKey
 }
 
 /* Chiffres tirés du bloc détaillé (Realizations) :
@@ -41,19 +45,22 @@ const PHRASES: Phrase[] = [
   {
     side: 'left',
     y: 14,
-    target: 'monitorTopLeft',
+    target: 'laptopTopLeft',
+    pose: '1m', // en haut à gauche
     parts: ['Je corrige les bugs'],
   },
   {
     side: 'left',
     y: 45,
-    target: 'monitorMidLeft',
+    target: 'shoulderLeft',
+    pose: '3m', // à gauche
     parts: ['Je crée ', { value: 2 }, ' environnements : prod et dev'],
   },
   {
     side: 'left',
     y: 76,
-    target: 'shoulderLeft',
+    target: 'lowerLeft',
+    pose: '4', // en bas à gauche
     parts: [
       'Je fais gagner ',
       { prefix: '+', value: 60, suffix: ' %' },
@@ -63,7 +70,8 @@ const PHRASES: Phrase[] = [
   {
     side: 'right',
     y: 14,
-    target: 'monitorTopRight',
+    target: 'laptopTopRight',
+    pose: '1', // en haut à droite
     parts: [
       'J’automatise ',
       { value: 2 },
@@ -73,13 +81,15 @@ const PHRASES: Phrase[] = [
   {
     side: 'right',
     y: 45,
-    target: 'monitorMidRight',
+    target: 'shoulderRight',
+    pose: '3', // à droite
     parts: ['Je crée la CI/CD GitLab : ', { value: 0 }, ' pipeline à mon arrivée'],
   },
   {
     side: 'right',
     y: 76,
-    target: 'shoulderRight',
+    target: 'lowerRight',
+    pose: '6', // en bas à droite
     parts: [
       'J’optimise le site : ',
       { prefix: '+', value: 80, suffix: ' %' },
@@ -183,6 +193,9 @@ function ProjectTeaser({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
   const [phase, setPhase] = useState<Phase>('idle')
+  // Phrase actuellement pointée : le personnage prend la pose qui la regarde
+  const [hovered, setHovered] = useState<number | null>(null)
+  const pose = hovered === null ? IDLE_POSE : PHRASES[hovered].pose
 
   const phaseRef = useRef<Phase>('idle')
   phaseRef.current = phase
@@ -277,12 +290,12 @@ function ProjectTeaser({ children }: { children: ReactNode }) {
                 return (
                   <g key={i} style={{ '--i': i } as CSSProperties}>
                     <path
-                      className="teaser-line"
+                      className={`teaser-line${hovered === i ? ' is-active' : ''}`}
                       pathLength={1}
                       d={`M${sx} ${p.y} H${mx} L${tx.toFixed(2)} ${ty.toFixed(2)}`}
                     />
                     <ellipse
-                      className="teaser-dot"
+                      className={`teaser-dot${hovered === i ? ' is-active' : ''}`}
                       cx={tx}
                       cy={ty}
                       rx="0.55"
@@ -298,6 +311,11 @@ function ProjectTeaser({ children }: { children: ReactNode }) {
                 <li
                   key={i}
                   className={`teaser-phrase teaser-phrase--${p.side}`}
+                  onPointerEnter={() => setHovered(i)}
+                  onPointerLeave={() =>
+                    setHovered((h) => (h === i ? null : h))
+                  }
+                  onClick={open}
                   style={
                     {
                       '--i': i,
@@ -331,7 +349,7 @@ function ProjectTeaser({ children }: { children: ReactNode }) {
               onClick={open}
               aria-label="Voir le détail de mes réalisations chez Sinéliance"
             >
-              <TeaserScene />
+              <TeaserScene pose={pose} />
             </button>
           </div>
         </div>

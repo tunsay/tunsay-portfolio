@@ -33,7 +33,7 @@
 .teaser-zoom {
   position: absolute;
   inset: 0;
-  // centre de l'écran de l'ordinateur dans le plan
+  // centre de l'écran du laptop dans le plan
   transform-origin: 50% var(--zoom-y, 38%);
 }
 
@@ -56,11 +56,23 @@
   stroke-linejoin: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
+  transition: stroke 0.25s ease, stroke-width 0.25s ease;
+
+  // le trait de la phrase survolée ressort
+  &.is-active {
+    stroke: rgba(255, 255, 255, 0.95);
+    stroke-width: 0.3;
+  }
 }
 
 .teaser-dot {
   fill: rgba(255, 255, 255, 0.9);
   opacity: 0;
+  transition: fill 0.25s ease;
+
+  &.is-active {
+    fill: var(--accent);
+  }
 }
 
 /* ── Phrases (même typographie que le site, sans fond) ── */
@@ -76,6 +88,8 @@
   top: var(--y);
   max-width: 27%;
   margin: 0;
+  // zone de survol un peu plus généreuse que le texte
+  padding-block: 0.5rem;
   font-size: clamp(0.85rem, 1.35vw, 1.2rem);
   font-weight: 500;
   line-height: 1.25;
@@ -84,6 +98,7 @@
   transform: translateY(-50%);
   opacity: 0;
   pointer-events: none;
+  cursor: pointer;
 
   &--left {
     right: var(--x);
@@ -119,50 +134,39 @@
   }
 }
 
-.scene {
+/* Les poses : même cadre, la pose active apparaît en fondu pendant que
+   l'ancienne s'efface un peu après (le corps, identique, ne clignote pas). */
+.pose-stack {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 495 / 440;
+  transition: filter 0.3s ease;
+}
+
+.pose {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  height: auto;
-  overflow: visible;
-}
+  height: 100%;
+  opacity: 0;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: opacity 0.26s ease 0.14s;
 
-.scene .character {
-  transition: opacity 0.45s $ease-out;
-}
-
-// Au survol : le personnage devient transparent et laisse voir l'écran
-@media (hover: hover) {
-  .teaser-hit:hover .character {
-    opacity: 0.14;
+  &.is-on {
+    opacity: 1;
+    z-index: 2;
+    transition: opacity 0.26s ease-out;
   }
 }
-.teaser-hit:focus-visible .character {
-  opacity: 0.14;
-}
 
-/* ── Éléments animés du dessin ───────────────────── */
-
-.scene .code-line {
-  transform-box: fill-box;
-  transform-origin: left center;
-  transform: scaleX(0);
-}
-
-.scene .bug {
-  opacity: 0;
-}
-
-.scene .steam {
-  fill: none;
-  stroke: #cfd3de;
-  stroke-width: 4;
-  stroke-linecap: round;
-  opacity: 0;
-}
-
-// Les mélanges et la transparence du personnage restent à l'intérieur du groupe
-.scene .character {
-  isolation: isolate;
+// léger éclaircissement au survol : le dessin est cliquable
+.teaser-hit:hover .pose-stack,
+.teaser-hit:focus-visible .pose-stack {
+  filter: brightness(1.08);
 }
 
 /* ── Chiffres mis en valeur dans les phrases ─────── */
@@ -204,44 +208,17 @@
   }
 
   .teaser-phrase {
+    pointer-events: auto;
     animation: teaser-phrase 0.7s $ease-out forwards;
     animation-delay: calc(1.35s + var(--i) * 0.45s);
   }
-
-  .code-line {
-    animation: teaser-type 4s ease-in-out infinite;
-    @for $n from 1 through 8 {
-      &.l#{$n} {
-        animation-delay: 1s + ($n * 0.22s);
-      }
-    }
-  }
-
-  .bug {
-    animation: teaser-in 0.4s ease-out 1.6s forwards,
-      teaser-bug 6s ease-in-out 1.6s infinite;
-  }
-
-  .steam {
-    animation: teaser-steam 2.6s ease-in-out infinite;
-    &.s2 {
-      animation-delay: 1.3s;
-    }
-  }
-
-  .hand-l {
-    animation: teaser-tap 0.42s ease-in-out infinite alternate;
-  }
-  .hand-r {
-    animation: teaser-tap 0.42s ease-in-out 0.21s infinite alternate;
-  }
 }
 
-/* ── Au clic : le personnage disparaît, zoom sur l'écran ── */
+/* ── Au clic : zoom sur l'écran du laptop ────────── */
 
 .teaser.is-zooming {
   .teaser-zoom {
-    transform: translateY(var(--zoom-shift, 12%)) scale(3.8);
+    transform: translateY(var(--zoom-shift, 12%)) scale(3.4);
     transition: transform 1.1s $ease-in-out;
     animation: teaser-vanish 1.1s ease-in forwards;
   }
@@ -250,14 +227,9 @@
     pointer-events: none;
   }
 
-  .scene .character,
-  .teaser-hit:hover .character {
-    opacity: 0;
-    transition: opacity 0.45s ease-out;
-  }
-
   .teaser-phrase,
   .teaser-lines {
+    pointer-events: none;
     animation: teaser-out 0.3s ease-out forwards;
   }
 }
@@ -304,62 +276,11 @@
 }
 @keyframes teaser-vanish {
   0%,
-  60% {
+  55% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-  }
-}
-@keyframes teaser-type {
-  0%,
-  6% {
-    transform: scaleX(0);
-  }
-  38%,
-  86% {
-    transform: scaleX(1);
-  }
-  100% {
-    transform: scaleX(0);
-  }
-}
-@keyframes teaser-bug {
-  0% {
-    transform: translate(430px, 236px) scale(0.9);
-  }
-  35% {
-    transform: translate(300px, 150px) scale(1);
-  }
-  60% {
-    transform: translate(370px, 108px) scale(1);
-  }
-  72% {
-    transform: translate(370px, 108px) scale(1.15, 0.2);
-  }
-  100% {
-    transform: translate(430px, 236px) scale(0.9);
-  }
-}
-@keyframes teaser-steam {
-  0% {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  50% {
-    opacity: 0.7;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-}
-@keyframes teaser-tap {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(-2px);
   }
 }
 
@@ -386,7 +307,7 @@
   }
 
   .teaser.is-zooming .teaser-zoom {
-    transform: scale(2.4);
+    transform: scale(2.2);
   }
 
   .teaser-lines {
@@ -413,6 +334,7 @@
   .teaser-phrase {
     position: static;
     max-width: none;
+    padding-block: 0.25rem;
     font-size: 0.85rem;
     text-align: center;
     transform: none;
@@ -443,17 +365,13 @@
   }
   .teaser .teaser-dot,
   .teaser .teaser-phrase,
-  .teaser .teaser-hit,
-  .teaser .scene .bug {
+  .teaser .teaser-hit {
     animation: none !important;
     opacity: 1;
   }
-  .teaser .scene .code-line {
-    animation: none !important;
-    transform: none;
-  }
-  .teaser .scene .hand,
-  .teaser .scene .steam {
-    animation: none !important;
+  .teaser .pose,
+  .teaser .pose.is-on,
+  .teaser .pose-stack {
+    transition: none;
   }
 }
