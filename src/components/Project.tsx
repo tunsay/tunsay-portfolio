@@ -15,7 +15,7 @@ import {
 import sinelianceLogo from '../assets/Sineliance.svg'
 import WorkflowLottie, { WorkflowStepText } from './WorkflowLottie'
 import Realizations, { Realization } from './Realizations'
-import SoundRandomizerDemo from './SoundRandomizerDemo'
+import SoundRandomizerLottie from './SoundRandomizerLottie'
 import ProjectTeaser from './ProjectTeaser'
 
 interface ProjectItemProps {
@@ -44,10 +44,15 @@ function ProjectItem({
   const hasLeft = !!mockUpImage || !!mockUpComponent
 
   return (
-    <div className={`project-item ${hasLeft ? '' : 'project-item--centered'}`}>
+    <div
+      className={`project-item ${hasLeft ? '' : 'project-item--centered'} ${
+        mockUpComponent ? 'project-item--illustrated' : ''
+      }`}
+    >
       {hasLeft &&
         (mockUpComponent ? (
-          <div className="left">{mockUpComponent}</div>
+          // une illustration reste visible sur petit écran, au-dessus du texte
+          <div className="left left--illustration">{mockUpComponent}</div>
         ) : (
           <Parallax speed={5} scale={[0.9, 1.2]}>
             <div className="left">
@@ -311,7 +316,7 @@ function Project() {
 
       <ProjectScreen kicker="Projet personnel" title="Sound Randomizer">
         <ProjectItem
-          mockUpComponent={<SoundRandomizerDemo />}
+          mockUpComponent={<SoundRandomizerLottie />}
           description="Sélectionnez un dossier contenant des fichiers MP3 et le programme lancera automatiquement les pistes audio de façon aléatoire, dans un intervalle de temps configurable. Un projet personnel né d'un besoin réel."
           urlGit="https://github.com/tunsay/Sound_Randomizer"
           urlGhPages="https://tunsay.github.io/Sound_Randomizer/"

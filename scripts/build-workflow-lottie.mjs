@@ -12,9 +12,29 @@
 // Une bille « tâche » passe d'une étape à l'autre ; chaque étape s'allume à son
 // tour, puis tout retombe doucement et la boucle recommence.
 
-import { mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  FR,
+  add,
+  anim,
+  el,
+  f,
+  fl,
+  group,
+  layer as kitLayer,
+  mul,
+  poly,
+  rc,
+  resetLayerIndex,
+  sh,
+  st,
+  sub,
+  tm,
+  updateManifest,
+  writeJson,
+} from './lottie-kit.mjs'
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../src/assets/lottie')
 
@@ -30,7 +50,6 @@ const CHAINS = {
 
 /* ── Réglages communs ─────────────────────────────── */
 
-const FR = 60
 const W_H = 960 // largeur de la version horizontale
 const H_H = 150 // hauteur de la version horizontale
 const W_V = 144 // largeur de la version verticale
@@ -65,41 +84,9 @@ function setup(chain) {
   POSTER_S = last + 1.4 // image figée (visiteurs qui limitent les animations)
 }
 
-/* ── Outils Lottie ────────────────────────────────── */
+/* ── Outils propres à ces diagrammes (le reste est dans lottie-kit.mjs) ── */
 
-const f = (s) => Math.round(s * FR)
-const val = (k) => ({ a: 0, k })
-const isProp = (v) => v && typeof v === 'object' && !Array.isArray(v) && 'a' in v
-const asProp = (v) => (isProp(v) ? v : val(v))
-
-const EASE = {
-  inOut: { o: { x: 0.65, y: 0 }, i: { x: 0.35, y: 1 } },
-  out: { o: { x: 0.2, y: 0.9 }, i: { x: 0.25, y: 1 } },
-  linear: { o: { x: 0.5, y: 0.5 }, i: { x: 0.5, y: 0.5 } },
-}
-
-/**
- * Propriété animée. points : [[secondes, valeur, easing?]].
- * L'easing d'un point règle le trajet vers le point suivant ; 'hold' fige la valeur jusqu'au suivant.
- */
-function anim(points) {
-  const pts = []
-  for (const p of points) {
-    const t = f(p[0])
-    if (pts.length && t <= pts[pts.length - 1].t) continue // temps strictement croissants
-    pts.push({ t, v: p[1], ease: p[2] ?? 'inOut' })
-  }
-  if (pts[0].t > 0) pts.unshift({ t: 0, v: pts[0].v, ease: 'linear' })
-  return {
-    a: 1,
-    k: pts.map((p, idx) => {
-      const s = Array.isArray(p.v) ? p.v : [p.v]
-      if (idx === pts.length - 1) return { t: p.t, s }
-      if (p.ease === 'hold') return { t: p.t, s, h: 1 }
-      return { t: p.t, s, ...EASE[p.ease] }
-    }),
-  }
-}
+const layer = (nm, shapes, opts = {}) => kitLayer(nm, shapes, { ...opts, op: f(LOOP_S) })
 
 /** Couleur : repos → accent à l'allumage → repos au retour au calme. */
 const colorAt = (act, delay = 0) =>
@@ -120,48 +107,6 @@ const showAt = (act, delay, dur, from, to) =>
     [RESET_FROM, to],
     [RESET_TO, from],
   ])
-
-const rc = (w, h, r, p = [0, 0]) => ({ ty: 'rc', d: 1, s: val([w, h]), p: val(p), r: val(r), nm: 'rect' })
-const el = (w, h, p = [0, 0]) => ({ ty: 'el', d: 1, s: val([w, h]), p: val(p), nm: 'ellipse' })
-const sh = (v, i, o, c) => ({ ty: 'sh', ks: val({ i, o, v, c }), nm: 'path' })
-const poly = (pts, closed = false) =>
-  sh(pts, pts.map(() => [0, 0]), pts.map(() => [0, 0]), closed)
-const fl = (color, opacity = 100) => ({ ty: 'fl', c: asProp(color), o: asProp(opacity), r: 1, nm: 'fill' })
-const st = (color, width, opacity = 100) => ({
-  ty: 'st', c: asProp(color), o: asProp(opacity), w: val(width), lc: 2, lj: 2, ml: 4, nm: 'stroke',
-})
-const tm = (end) => ({ ty: 'tm', s: val(0), e: asProp(end), o: val(0), m: 1, nm: 'trim' })
-const tr = ({ p = [0, 0], a = [0, 0], s = [100, 100], o = 100, r = 0 } = {}) => ({
-  ty: 'tr', p: asProp(p), a: val(a), s: asProp(s), r: asProp(r), o: asProp(o), sk: val(0), sa: val(0), nm: 'transform',
-})
-// Dans un groupe, le style listé en premier est dessiné au-dessus des suivants.
-const group = (nm, items, transform) => ({ ty: 'gr', nm, it: [...items, tr(transform)] })
-
-let IND = 0
-const layer = (nm, shapes, { p = [0, 0], s = [100, 100], o = 100 } = {}) => ({
-  ddd: 0,
-  ind: ++IND,
-  ty: 4,
-  nm,
-  sr: 1,
-  ks: {
-    o: asProp(o),
-    r: val(0),
-    p: isProp(p) ? p : val([p[0], p[1], 0]),
-    a: val([0, 0, 0]),
-    s: isProp(s) ? s : val([s[0], s[1], 100]),
-  },
-  ao: 0,
-  shapes,
-  ip: 0,
-  op: f(LOOP_S),
-  st: 0,
-  bm: 0,
-})
-
-const add = (a, b) => [a[0] + b[0], a[1] + b[1]]
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1]]
-const mul = (a, k) => [a[0] * k, a[1] * k]
 
 /* ── Icônes (coordonnées locales, centrées sur 0,0) ── */
 
@@ -469,7 +414,7 @@ function linkLayers(h, from, to, dir, vertical) {
 /* ── Assemblage ────────────────────────────────────── */
 
 function build(chain, orientation) {
-  IND = 0
+  resetLayerIndex()
   const n = chain.icons.length
   const vertical = orientation === 'v'
   const spacing = vertical ? chain.rowV : W_H / n
@@ -527,9 +472,7 @@ for (const [name, chain] of Object.entries(CHAINS)) {
   for (const o of ['h', 'v']) {
     const doc = build(chain, o)
     manifest[name][o] = { w: doc.w, h: doc.h }
-    const file = resolve(OUT, `${name}-${o}.json`)
-    writeFileSync(file, JSON.stringify(doc, (_, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)))
-    console.log(`${name}-${o}.json  ${(statSync(file).size / 1024).toFixed(1)} Ko  (${doc.layers.length} calques, ${(doc.op / FR).toFixed(1)} s)`)
+    writeJson(resolve(OUT, `${name}-${o}.json`), doc, `(${doc.layers.length} calques, ${(doc.op / FR).toFixed(1)} s)`)
   }
 }
-writeFileSync(resolve(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
+updateManifest(OUT, manifest)

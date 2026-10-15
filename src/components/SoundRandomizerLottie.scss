@@ -1,0 +1,28 @@
+@import './variables.scss';
+
+.sr-lottie {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+// L'espace est réservé avant le chargement : rien ne bouge à l'apparition
+.sr-lottie__anim {
+  width: 100%;
+  opacity: 0;
+  transition: opacity 0.6s $ease-out;
+
+  &.is-ready {
+    opacity: 1;
+  }
+
+  svg {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sr-lottie__anim {
+    transition: none;
+  }
+}

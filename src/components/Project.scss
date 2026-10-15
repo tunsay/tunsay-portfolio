@@ -189,7 +189,19 @@
     padding: 2rem 1.25rem;
   }
 
-  .project-item .left {
+  // les captures sont masquées sur petit écran ; une illustration animée, elle, reste
+  // visible et passe au-dessus du texte
+  .project-item .left:not(.left--illustration) {
     display: none;
+  }
+
+  .project-item--illustrated {
+    flex-direction: column;
+    gap: 1.5rem;
+
+    .left--illustration {
+      flex: 0 0 auto;
+      width: 100%;
+    }
   }
 }
