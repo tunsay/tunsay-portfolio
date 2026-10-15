@@ -1,7 +1,14 @@
 {
   "files": {
-    "main.css": "/tunsay-portfolio/static/css/main.06c48833.css",
-    "main.js": "/tunsay-portfolio/static/js/main.2bd841ec.js",
+    "main.css": "/tunsay-portfolio/static/css/main.981ee5f8.css",
+    "main.js": "/tunsay-portfolio/static/js/main.57c9885a.js",
+    "static/js/139.985f607d.chunk.js": "/tunsay-portfolio/static/js/139.985f607d.chunk.js",
+    "static/js/57.2275aae8.chunk.js": "/tunsay-portfolio/static/js/57.2275aae8.chunk.js",
+    "static/js/316.b6e212d0.chunk.js": "/tunsay-portfolio/static/js/316.b6e212d0.chunk.js",
+    "static/js/322.33b2b8f1.chunk.js": "/tunsay-portfolio/static/js/322.33b2b8f1.chunk.js",
+    "static/js/650.ab63189f.chunk.js": "/tunsay-portfolio/static/js/650.ab63189f.chunk.js",
+    "static/js/772.58dab976.chunk.js": "/tunsay-portfolio/static/js/772.58dab976.chunk.js",
+    "static/js/485.bb66acae.chunk.js": "/tunsay-portfolio/static/js/485.bb66acae.chunk.js",
     "static/js/453.3206973b.chunk.js": "/tunsay-portfolio/static/js/453.3206973b.chunk.js",
     "static/media/me.png": "/tunsay-portfolio/static/media/me.f3bfdd541821fccb90db.png",
     "static/media/Sineliance.svg": "/tunsay-portfolio/static/media/Sineliance.e8747aaf756771699a8ccedb6c345b97.svg",
@@ -22,12 +29,13 @@
     "static/media/cutive-mono-latin-400-normal.woff": "/tunsay-portfolio/static/media/cutive-mono-latin-400-normal.c033da0857b87a68c0df.woff",
     "static/media/cutive-mono-latin-ext-400-normal.woff": "/tunsay-portfolio/static/media/cutive-mono-latin-ext-400-normal.2b897b7bbfb16c5ae875.woff",
     "index.html": "/tunsay-portfolio/index.html",
-    "main.06c48833.css.map": "/tunsay-portfolio/static/css/main.06c48833.css.map",
-    "main.2bd841ec.js.map": "/tunsay-portfolio/static/js/main.2bd841ec.js.map",
+    "main.981ee5f8.css.map": "/tunsay-portfolio/static/css/main.981ee5f8.css.map",
+    "main.57c9885a.js.map": "/tunsay-portfolio/static/js/main.57c9885a.js.map",
+    "485.bb66acae.chunk.js.map": "/tunsay-portfolio/static/js/485.bb66acae.chunk.js.map",
     "453.3206973b.chunk.js.map": "/tunsay-portfolio/static/js/453.3206973b.chunk.js.map"
   },
   "entrypoints": [
-    "static/css/main.06c48833.css",
-    "static/js/main.2bd841ec.js"
+    "static/css/main.981ee5f8.css",
+    "static/js/main.57c9885a.js"
   ]
 }
