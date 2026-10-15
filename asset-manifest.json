@@ -1,7 +1,7 @@
 {
   "files": {
-    "main.css": "/tunsay-portfolio/static/css/main.981ee5f8.css",
-    "main.js": "/tunsay-portfolio/static/js/main.57c9885a.js",
+    "main.css": "/tunsay-portfolio/static/css/main.c2046620.css",
+    "main.js": "/tunsay-portfolio/static/js/main.8f467c97.js",
     "static/js/139.985f607d.chunk.js": "/tunsay-portfolio/static/js/139.985f607d.chunk.js",
     "static/js/57.2275aae8.chunk.js": "/tunsay-portfolio/static/js/57.2275aae8.chunk.js",
     "static/js/316.b6e212d0.chunk.js": "/tunsay-portfolio/static/js/316.b6e212d0.chunk.js",
@@ -9,12 +9,12 @@
     "static/js/650.ab63189f.chunk.js": "/tunsay-portfolio/static/js/650.ab63189f.chunk.js",
     "static/js/772.58dab976.chunk.js": "/tunsay-portfolio/static/js/772.58dab976.chunk.js",
     "static/js/485.bb66acae.chunk.js": "/tunsay-portfolio/static/js/485.bb66acae.chunk.js",
+    "static/js/202.afc93f2c.chunk.js": "/tunsay-portfolio/static/js/202.afc93f2c.chunk.js",
     "static/js/453.3206973b.chunk.js": "/tunsay-portfolio/static/js/453.3206973b.chunk.js",
     "static/media/me.png": "/tunsay-portfolio/static/media/me.f3bfdd541821fccb90db.png",
     "static/media/Sineliance.svg": "/tunsay-portfolio/static/media/Sineliance.e8747aaf756771699a8ccedb6c345b97.svg",
     "static/media/bricolage-grotesque-latin-standard-normal.woff2": "/tunsay-portfolio/static/media/bricolage-grotesque-latin-standard-normal.e956cf557f2fb3fb7bed.woff2",
     "static/media/bricolage-grotesque-latin-ext-standard-normal.woff2": "/tunsay-portfolio/static/media/bricolage-grotesque-latin-ext-standard-normal.a84345800ca1888afc1e.woff2",
-    "static/media/sound-randomizer-screenshot.png": "/tunsay-portfolio/static/media/sound-randomizer-screenshot.10525a5bb96f2adc2ec2.png",
     "static/media/pose-4.webp": "/tunsay-portfolio/static/media/pose-4.59bf677afefbc067f4bb.webp",
     "static/media/pose-6.webp": "/tunsay-portfolio/static/media/pose-6.9f760da992dfa159e6ea.webp",
     "static/media/pose-3.webp": "/tunsay-portfolio/static/media/pose-3.cf83de089d92931e4595.webp",
@@ -29,13 +29,13 @@
     "static/media/cutive-mono-latin-400-normal.woff": "/tunsay-portfolio/static/media/cutive-mono-latin-400-normal.c033da0857b87a68c0df.woff",
     "static/media/cutive-mono-latin-ext-400-normal.woff": "/tunsay-portfolio/static/media/cutive-mono-latin-ext-400-normal.2b897b7bbfb16c5ae875.woff",
     "index.html": "/tunsay-portfolio/index.html",
-    "main.981ee5f8.css.map": "/tunsay-portfolio/static/css/main.981ee5f8.css.map",
-    "main.57c9885a.js.map": "/tunsay-portfolio/static/js/main.57c9885a.js.map",
+    "main.c2046620.css.map": "/tunsay-portfolio/static/css/main.c2046620.css.map",
+    "main.8f467c97.js.map": "/tunsay-portfolio/static/js/main.8f467c97.js.map",
     "485.bb66acae.chunk.js.map": "/tunsay-portfolio/static/js/485.bb66acae.chunk.js.map",
     "453.3206973b.chunk.js.map": "/tunsay-portfolio/static/js/453.3206973b.chunk.js.map"
   },
   "entrypoints": [
-    "static/css/main.981ee5f8.css",
-    "static/js/main.57c9885a.js"
+    "static/css/main.c2046620.css",
+    "static/js/main.8f467c97.js"
   ]
 }
