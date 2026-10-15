@@ -1,0 +1,99 @@
+@import './variables.scss';
+
+.workflow-lottie {
+  width: 100%;
+  padding: 2rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.workflow-lottie__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.workflow-lottie__stage {
+  width: min(100%, 960px);
+}
+
+// L'espace est réservé avant le chargement (le rapport largeur/hauteur vient du
+// composant) : rien ne bouge quand l'animation apparaît
+.workflow-lottie__anim {
+  width: 100%;
+  opacity: 0;
+  transition: opacity 0.6s $ease-out;
+
+  &.is-ready {
+    opacity: 1;
+  }
+
+  svg {
+    display: block;
+  }
+}
+
+// Autant de colonnes égales que d'étapes : chacune est centrée sous son étape
+// dans l'animation (les étapes y sont régulièrement espacées)
+.workflow-lottie__steps {
+  display: grid;
+  grid-template-columns: repeat(var(--steps, 4), 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.35rem;
+    text-align: center;
+  }
+}
+
+.workflow-lottie__label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.workflow-lottie__desc {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+// Téléphone : l'animation à gauche, un libellé à droite de chaque étape
+@media screen and (max-width: 640px) {
+  .workflow-lottie__stage {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    align-items: stretch;
+    column-gap: 0.75rem;
+    width: min(100%, 420px);
+  }
+
+  // N lignes égales = N étapes (régulièrement espacées dans l'animation verticale)
+  .workflow-lottie__steps {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(var(--steps, 4), 1fr);
+
+    li {
+      align-items: flex-start;
+      justify-content: center;
+      padding: 0;
+      text-align: left;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-lottie__anim {
+    transition: none;
+  }
+}

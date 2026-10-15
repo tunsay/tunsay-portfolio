@@ -172,29 +172,14 @@
   gap: 0.75rem;
 }
 
-.project-item .workflow-diagram {
+// Diagramme Lottie dans un bloc projet : plus compact, titre discret
+.project-item .workflow-lottie {
   padding: 0;
   gap: 1rem;
 
-  .workflow-title {
+  .workflow-lottie__title {
     font-size: 1rem;
     color: var(--text-muted);
-  }
-
-  .step-icon-wrapper {
-    width: 56px;
-    height: 56px;
-    border-radius: 14px;
-  }
-
-  .step-emoji {
-    font-size: 1.6rem;
-  }
-
-  @media screen and (min-width: 769px) {
-    .connector-track {
-      width: 48px;
-    }
   }
 }
 

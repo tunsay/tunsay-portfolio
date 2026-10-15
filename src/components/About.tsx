@@ -1,4 +1,4 @@
-import WorkflowDiagram from './WorkflowDiagram'
+import WorkflowLottie from './WorkflowLottie'
 import './About.scss'
 
 const timeline = [
@@ -53,7 +53,7 @@ function About() {
         </ol>
       </div>
 
-      <WorkflowDiagram />
+      <WorkflowLottie />
     </div>
   )
 }

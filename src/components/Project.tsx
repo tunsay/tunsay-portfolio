@@ -13,7 +13,7 @@ import {
   faArrowUpRightFromSquare,
 } from '@fortawesome/free-solid-svg-icons'
 import sinelianceLogo from '../assets/Sineliance.svg'
-import WorkflowDiagram, { WorkflowStep } from './WorkflowDiagram'
+import WorkflowLottie, { WorkflowStepText } from './WorkflowLottie'
 import Realizations, { Realization } from './Realizations'
 import SoundRandomizerDemo from './SoundRandomizerDemo'
 import ProjectTeaser from './ProjectTeaser'
@@ -201,37 +201,13 @@ const ssfItems: Realization[] = [
   },
 ]
 
-const ssfSteps: WorkflowStep[] = [
-  {
-    icon: <span className="step-emoji">💻</span>,
-    label: 'Code',
-    desc: 'React · FastAPI',
-  },
-  {
-    icon: <span className="step-emoji">🔍</span>,
-    label: 'SAST',
-    desc: 'Semgrep',
-  },
-  {
-    icon: <span className="step-emoji">🐳</span>,
-    label: 'Build',
-    desc: 'Image Docker',
-  },
-  {
-    icon: <span className="step-emoji">🛡️</span>,
-    label: 'Scan',
-    desc: 'Trivy',
-  },
-  {
-    icon: <span className="step-emoji">📦</span>,
-    label: 'Registry',
-    desc: 'GHCR',
-  },
-  {
-    icon: <span className="step-emoji">☸️</span>,
-    label: 'Deploy',
-    desc: 'Terraform → kind',
-  },
+const ssfSteps: WorkflowStepText[] = [
+  { label: 'Code', desc: 'React · FastAPI' },
+  { label: 'SAST', desc: 'Semgrep' },
+  { label: 'Build', desc: 'Image Docker' },
+  { label: 'Scan', desc: 'Trivy' },
+  { label: 'Registry', desc: 'GHCR' },
+  { label: 'Deploy', desc: 'Terraform → kind' },
 ]
 
 const appsecItems: Realization[] = [
@@ -271,37 +247,13 @@ const appsecItems: Realization[] = [
   },
 ]
 
-const appsecSteps: WorkflowStep[] = [
-  {
-    icon: <span className="step-emoji">🔑</span>,
-    label: 'Secrets',
-    desc: 'Gitleaks',
-  },
-  {
-    icon: <span className="step-emoji">🔍</span>,
-    label: 'SAST',
-    desc: 'Semgrep',
-  },
-  {
-    icon: <span className="step-emoji">📦</span>,
-    label: 'SCA',
-    desc: 'pip-audit',
-  },
-  {
-    icon: <span className="step-emoji">🧪</span>,
-    label: 'Tests',
-    desc: 'pytest',
-  },
-  {
-    icon: <span className="step-emoji">🛡️</span>,
-    label: 'Image',
-    desc: 'Trivy',
-  },
-  {
-    icon: <span className="step-emoji">🕷️</span>,
-    label: 'DAST',
-    desc: 'OWASP ZAP',
-  },
+const appsecSteps: WorkflowStepText[] = [
+  { label: 'Secrets', desc: 'Gitleaks' },
+  { label: 'SAST', desc: 'Semgrep' },
+  { label: 'SCA', desc: 'pip-audit' },
+  { label: 'Tests', desc: 'pytest' },
+  { label: 'Image', desc: 'Trivy' },
+  { label: 'DAST', desc: 'OWASP ZAP' },
 ]
 
 function Project() {
@@ -338,7 +290,7 @@ function Project() {
             layout="split"
             hideSubtitle
           />
-          <WorkflowDiagram title="Ma chaîne DevSecOps" steps={ssfSteps} />
+          <WorkflowLottie title="Ma chaîne DevSecOps" steps={ssfSteps} animation="ssf" />
         </ProjectItem>
       </ProjectScreen>
 
@@ -353,7 +305,7 @@ function Project() {
             layout="split"
             hideSubtitle
           />
-          <WorkflowDiagram title="Mon pipeline DevSecOps" steps={appsecSteps} />
+          <WorkflowLottie title="Mon pipeline DevSecOps" steps={appsecSteps} animation="appsec" />
         </ProjectItem>
       </ProjectScreen>
 
