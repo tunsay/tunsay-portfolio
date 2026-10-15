@@ -31,10 +31,18 @@ const THEME_COLOR: Record<Mode, string> = { job: '#000000', hobby: '#0a1730' }
 const SCROLL_TOP_TIMEOUT = 1500
 
 /**
- * On arrive toujours côté job, sauf lien direct vers ?mode=hobby : le choix
- * n'est volontairement pas mémorisé d'une visite à l'autre.
+ * WIP partie loisirs : le lien direct ?mode=hobby est désactivé, pour que la
+ * page ne s'ouvre que par le geste secret (5 clics sur l'avatar, voir Home.tsx).
+ * Pour le réactiver : passer à true et décommenter le script de public/index.html.
+ */
+const DEEP_LINK = false
+
+/**
+ * On arrive toujours côté job : le choix n'est volontairement pas mémorisé
+ * d'une visite à l'autre (sauf lien direct ?mode=hobby, si DEEP_LINK est actif).
  */
 function initialMode(): Mode {
+  if (!DEEP_LINK) return 'job'
   return new URLSearchParams(window.location.search).get('mode') === 'hobby'
     ? 'hobby'
     : 'job'
@@ -53,6 +61,7 @@ export function ModeProvider({ children }: { children: ReactNode }) {
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', THEME_COLOR[mode])
 
+    if (!DEEP_LINK) return
     const url = new URL(window.location.href)
     if (mode === 'hobby') url.searchParams.set('mode', 'hobby')
     else url.searchParams.delete('mode')

@@ -1,6 +1,6 @@
 import './Home.scss'
 import { Parallax } from 'react-scroll-parallax'
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faGithub, faLinkedin } from '@fortawesome/free-brands-svg-icons'
 import {
@@ -11,6 +11,7 @@ import {
   faMagnifyingGlassMinus,
 } from '@fortawesome/free-solid-svg-icons'
 import { Mode, useMode } from './ModeContext'
+import { useSecretClicks } from './useSecretClicks'
 import { HERO, MARQUEE_REPEAT, MODES } from './heroContent'
 
 /** Texte du bandeau défilant : la suite de mots répétée, avec une espace insécable de fin */
@@ -53,8 +54,13 @@ function HeroCopy({
 }
 
 function Home() {
-  const { mode } = useMode()
+  const { mode, target, setMode } = useMode()
+  const profilRef = useRef<HTMLDivElement>(null)
   const [isParallaxVisible, setIsParallaxVisible] = useState(true)
+
+  // WIP partie loisirs : le switch est masqué, on bascule entre job et loisirs
+  // en cliquant 5 fois de suite sur l'avatar (geste secret, sans aucun indice visuel).
+  useSecretClicks(profilRef, () => setMode(target === 'hobby' ? 'job' : 'hobby'))
   const [cvModalOpen, setCvModalOpen] = useState(false)
   const [pdfZoom, setPdfZoom] = useState(1)
 
@@ -90,6 +96,7 @@ function Home() {
             </button>
             <div
               className="profil"
+              ref={profilRef}
               role="img"
               aria-label="Portrait de Tuna Saygili"
             >

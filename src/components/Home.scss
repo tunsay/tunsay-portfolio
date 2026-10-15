@@ -46,6 +46,13 @@ $avatar-hobby: '../assets/me.png';
   position: relative;
   top: -5rem;
   perspective: 1100px;
+  // Geste secret (5 clics, voir Home.tsx) : rien ne doit trahir que l'avatar est
+  // cliquable. Curseur normal, pas de flash au toucher, pas de sélection ni de
+  // zoom au double toucher qui gêneraient les clics rapides.
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  touch-action: manipulation;
   transform: rotate(var(--tilt));
   transition: transform 0.6s $ease-out;
   // Moment orchestré n°1 : la photo se pose en tournant
