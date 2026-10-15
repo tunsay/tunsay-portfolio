@@ -25,6 +25,15 @@
       Learn how to configure a non-root public URL by running `npm run build`.
     -->
     <title>Tuna Saygili - Expert en sécurité des développements informatiques</title>
+    <script>
+      // Lien direct vers la partie loisirs (?mode=hobby) : le thème est posé avant
+      // le premier affichage, sans éclair de la couleur du mode job.
+      try {
+        if (/[?&]mode=hobby(&|$)/.test(location.search)) {
+          document.documentElement.setAttribute('data-mode', 'hobby')
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>

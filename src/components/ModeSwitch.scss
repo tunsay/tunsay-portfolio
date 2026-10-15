@@ -1,0 +1,137 @@
+@import './variables.scss';
+
+/* ── Sélecteur Pro / Loisirs ─────────────────────── */
+
+.mode-switch {
+  --pad: 4px;
+  --size: 36px;
+  --btn-pad: 0px;
+
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  // Ne jamais rétrécir sous la taille des deux boutons : dans la capsule du header
+  // (flex), les colonnes minmax(0, 1fr) l'écraseraient à 0 faute de place.
+  flex-shrink: 0;
+  min-width: calc(2 * (var(--size) + var(--pad)));
+  padding: var(--pad);
+  border-radius: 50px;
+}
+
+// La pastille d'accent glisse sous le bouton actif
+.mode-switch__thumb {
+  position: absolute;
+  top: var(--pad);
+  bottom: var(--pad);
+  left: var(--pad);
+  width: calc(50% - var(--pad));
+  border-radius: 50px;
+  background: var(--accent);
+  transition: transform 0.5s $ease-out;
+}
+
+.mode-switch[data-active='hobby'] .mode-switch__thumb {
+  transform: translateX(100%);
+}
+
+.mode-switch__btn {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: var(--size);
+  min-width: var(--size);
+  padding: 0 var(--btn-pad);
+  border: 0;
+  border-radius: 50px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.3s ease;
+
+  &.is-active {
+    color: var(--on-accent);
+  }
+
+  &:focus-visible {
+    outline-offset: 2px;
+    border-radius: 50px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mode-switch__btn:not(.is-active):hover {
+    color: var(--text);
+  }
+}
+
+.mode-switch__icon {
+  font-size: 0.95rem;
+}
+
+.mode-switch__label {
+  display: none;
+}
+
+/* ── Grand écran : en haut à gauche, à côté de la capsule du header ── */
+
+.mode-switch--corner {
+  position: fixed;
+  top: 21px;
+  left: 24px;
+  z-index: 1000;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+
+  &.is-hidden {
+    transform: translateY(-160%);
+  }
+}
+
+// Assez de place pour écrire « Pro » et « Loisirs » (sinon, icônes seules)
+@media screen and (min-width: 1100px) {
+  .mode-switch--corner {
+    --btn-pad: 0.95rem;
+  }
+
+  .mode-switch--corner .mode-switch__label {
+    display: inline;
+  }
+}
+
+/* ── Mobile : dans la capsule du header, sans cadre ── */
+
+.mode-switch--inline {
+  --pad: 0px;
+  --size: 40px;
+
+  display: none;
+}
+
+@media screen and (max-width: 768px) {
+  .mode-switch--corner {
+    display: none;
+  }
+
+  .mode-switch--inline {
+    display: inline-grid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-switch__thumb,
+  .mode-switch__btn,
+  .mode-switch--corner {
+    transition: none;
+  }
+}

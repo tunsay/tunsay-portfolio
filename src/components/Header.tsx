@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { useMode } from './ModeContext'
+// WIP partie loisirs : le switch Pro / Loisirs est masqué tant que la page n'est
+// pas terminée. Pour le réafficher : décommenter cet import et les deux
+// <ModeSwitch /> plus bas (repères « WIP loisirs »).
+// import ModeSwitch from './ModeSwitch'
 import './Header.scss'
 
 const links = [
@@ -9,6 +14,7 @@ const links = [
 ]
 
 function Header() {
+  const { mode } = useMode()
   const [scrolled, setScrolled] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -38,8 +44,16 @@ function Header() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  // Section visible à l'écran → lien actif dans la navigation
+  // Le menu mobile n'existe que côté job : on le ferme si le mode change
   useEffect(() => {
+    setMobileOpen(false)
+  }, [mode])
+
+  // Section visible à l'écran → lien actif dans la navigation.
+  // Les sections n'existent que côté job : on observe à nouveau à chaque retour.
+  useEffect(() => {
+    if (mode !== 'job') return
+    if (window.scrollY < 200) setActive(null)
     const sections = links
       .map((l) => document.querySelector<HTMLElement>(l.href))
       .filter((el): el is HTMLElement => el !== null)
@@ -63,7 +77,7 @@ function Header() {
       observer.disconnect()
       window.removeEventListener('scroll', onTop)
     }
-  }, [])
+  }, [mode])
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? 'hidden' : ''
@@ -76,10 +90,13 @@ function Header() {
     'header',
     scrolled ? 'header--scrolled' : '',
     hidden ? 'header--hidden' : '',
+    mode === 'hobby' ? 'header--hobby' : '',
   ].join(' ')
 
   return (
     <>
+      {/* WIP loisirs : <ModeSwitch variant="corner" hidden={hidden} /> */}
+
       <header className={headerClass}>
         <a href="#home" className="header__name">
           Tuna Saygili
@@ -97,6 +114,8 @@ function Header() {
             </a>
           ))}
         </nav>
+
+        {/* WIP loisirs : <ModeSwitch variant="inline" /> */}
 
         <button
           className={`header__burger ${mobileOpen ? 'is-open' : ''}`}

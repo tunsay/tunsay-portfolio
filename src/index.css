@@ -1,5 +1,77 @@
 /* Polices auto-hébergées (plus d'appel à Google Fonts) : voir index.tsx */
 
+/* ── Thèmes ──────────────────────────────────────────
+   Deux ambiances : « job » (par défaut) et « hobby » (attribut data-mode posé
+   sur <html>, voir ModeContext). Les couleurs sont enregistrées avec
+   @property : le navigateur les interpole, donc toute la page change en fondu
+   sans autre code. Sans @property (très vieux navigateur), le changement est
+   simplement instantané. Chaque initial-value reprend la valeur de :root. */
+@property --bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #141414;
+}
+@property --bg-raised {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1b1b1b;
+}
+@property --text {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ededed;
+}
+@property --text-muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(237, 237, 237, 0.68);
+}
+@property --text-faint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(237, 237, 237, 0.5);
+}
+@property --line {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(255, 255, 255, 0.1);
+}
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ff6b2c;
+}
+@property --accent-soft {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(255, 107, 44, 0.14);
+}
+@property --on-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #141414;
+}
+@property --header-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(18, 18, 18, 0.72);
+}
+@property --overlay-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(12, 12, 12, 0.97);
+}
+@property --float {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(255, 255, 255, 0.2);
+}
+@property --marquee {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(250, 235, 215, 0.25);
+}
+
 :root {
   --bg: #141414;
   --bg-raised: #1b1b1b;
@@ -10,6 +82,13 @@
   --line: rgba(255, 255, 255, 0.1);
   --accent: #ff6b2c;
   --accent-soft: rgba(255, 107, 44, 0.14);
+  /* texte posé sur une surface --accent */
+  --on-accent: #141414;
+  /* capsule du header une fois la page défilée, menu mobile, carrés flottants, texte défilant */
+  --header-bg: rgba(18, 18, 18, 0.72);
+  --overlay-bg: rgba(12, 12, 12, 0.97);
+  --float: rgba(255, 255, 255, 0.2);
+  --marquee: rgba(250, 235, 215, 0.25);
 
   --font-sans: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui,
     'Segoe UI', Arial, sans-serif;
@@ -20,6 +99,36 @@
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* changement de thème : toutes les couleurs ci-dessus fondent ensemble */
+  transition-property: --bg, --bg-raised, --text, --text-muted, --text-faint,
+    --line, --accent, --accent-soft, --on-accent, --header-bg, --overlay-bg,
+    --float, --marquee;
+  transition-duration: 0.7s;
+  transition-timing-function: ease-in-out;
+}
+
+/* Ambiance « hobby » : bleu marine foncé, accent turquoise (≈ 9,5:1 sur le fond) */
+:root[data-mode='hobby'] {
+  --bg: #0a1730;
+  --bg-raised: #10213f;
+  --text: #e8eefb;
+  --text-muted: rgba(232, 238, 251, 0.7);
+  --text-faint: rgba(232, 238, 251, 0.52);
+  --line: rgba(150, 185, 255, 0.16);
+  --accent: #2dd4bf;
+  --accent-soft: rgba(45, 212, 191, 0.16);
+  --on-accent: #06142b;
+  --header-bg: rgba(10, 23, 48, 0.72);
+  --overlay-bg: rgba(7, 16, 36, 0.97);
+  --float: rgba(120, 170, 255, 0.16);
+  --marquee: rgba(170, 200, 255, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
 }
 
 *,
@@ -111,7 +220,7 @@ p {
 
 ::selection {
   background: var(--accent);
-  color: #141414;
+  color: var(--on-accent);
 }
 
 /* Focus clavier : carré orange, rappel du motif géométrique */
