@@ -1,11 +1,11 @@
 {
   "files": {
     "main.css": "/tunsay-portfolio/static/css/main.f5215f68.css",
-    "main.js": "/tunsay-portfolio/static/js/main.391a58dc.js",
+    "main.js": "/tunsay-portfolio/static/js/main.08161c39.js",
     "static/css/436.8a3095e4.chunk.css": "/tunsay-portfolio/static/css/436.8a3095e4.chunk.css",
     "static/js/436.d374ef49.chunk.js": "/tunsay-portfolio/static/js/436.d374ef49.chunk.js",
     "static/css/255.f3c5bbf4.chunk.css": "/tunsay-portfolio/static/css/255.f3c5bbf4.chunk.css",
-    "static/js/255.bb86e00c.chunk.js": "/tunsay-portfolio/static/js/255.bb86e00c.chunk.js",
+    "static/js/255.439f051f.chunk.js": "/tunsay-portfolio/static/js/255.439f051f.chunk.js",
     "static/js/139.555d71c7.chunk.js": "/tunsay-portfolio/static/js/139.555d71c7.chunk.js",
     "static/js/57.4e7a1359.chunk.js": "/tunsay-portfolio/static/js/57.4e7a1359.chunk.js",
     "static/js/316.3954c61a.chunk.js": "/tunsay-portfolio/static/js/316.3954c61a.chunk.js",
@@ -15,11 +15,11 @@
     "static/js/485.405a4243.chunk.js": "/tunsay-portfolio/static/js/485.405a4243.chunk.js",
     "static/js/202.5b05bd6b.chunk.js": "/tunsay-portfolio/static/js/202.5b05bd6b.chunk.js",
     "static/js/453.c8758d88.chunk.js": "/tunsay-portfolio/static/js/453.c8758d88.chunk.js",
-    "static/js/365.fce59410.chunk.js": "/tunsay-portfolio/static/js/365.fce59410.chunk.js",
+    "static/js/365.6e6dbd6a.chunk.js": "/tunsay-portfolio/static/js/365.6e6dbd6a.chunk.js",
     "static/js/681.ff1dfac0.chunk.js": "/tunsay-portfolio/static/js/681.ff1dfac0.chunk.js",
     "static/js/837.c8166703.chunk.js": "/tunsay-portfolio/static/js/837.c8166703.chunk.js",
     "static/js/998.42fc5a4c.chunk.js": "/tunsay-portfolio/static/js/998.42fc5a4c.chunk.js",
-    "static/js/408.739d5097.chunk.js": "/tunsay-portfolio/static/js/408.739d5097.chunk.js",
+    "static/js/408.61599ef2.chunk.js": "/tunsay-portfolio/static/js/408.61599ef2.chunk.js",
     "static/media/metal-gear-solid-3-snake-eater-art.jpg": "/tunsay-portfolio/static/media/metal-gear-solid-3-snake-eater-art.9e1fbbcc69be9722f170.jpg",
     "static/media/elden-ring-art.jpg": "/tunsay-portfolio/static/media/elden-ring-art.70ff3b8408e6236eae60.jpg",
     "static/media/me.png": "/tunsay-portfolio/static/media/me.f3bfdd541821fccb90db.png",
@@ -59,18 +59,18 @@
     "static/media/logo-konami.png": "/tunsay-portfolio/static/media/logo-konami.fb3d060faa9edfa29b2b.png",
     "index.html": "/tunsay-portfolio/index.html",
     "main.f5215f68.css.map": "/tunsay-portfolio/static/css/main.f5215f68.css.map",
-    "main.391a58dc.js.map": "/tunsay-portfolio/static/js/main.391a58dc.js.map",
+    "main.08161c39.js.map": "/tunsay-portfolio/static/js/main.08161c39.js.map",
     "436.8a3095e4.chunk.css.map": "/tunsay-portfolio/static/css/436.8a3095e4.chunk.css.map",
     "436.d374ef49.chunk.js.map": "/tunsay-portfolio/static/js/436.d374ef49.chunk.js.map",
     "255.f3c5bbf4.chunk.css.map": "/tunsay-portfolio/static/css/255.f3c5bbf4.chunk.css.map",
-    "255.bb86e00c.chunk.js.map": "/tunsay-portfolio/static/js/255.bb86e00c.chunk.js.map",
+    "255.439f051f.chunk.js.map": "/tunsay-portfolio/static/js/255.439f051f.chunk.js.map",
     "485.405a4243.chunk.js.map": "/tunsay-portfolio/static/js/485.405a4243.chunk.js.map",
     "453.c8758d88.chunk.js.map": "/tunsay-portfolio/static/js/453.c8758d88.chunk.js.map",
-    "365.fce59410.chunk.js.map": "/tunsay-portfolio/static/js/365.fce59410.chunk.js.map",
-    "408.739d5097.chunk.js.map": "/tunsay-portfolio/static/js/408.739d5097.chunk.js.map"
+    "365.6e6dbd6a.chunk.js.map": "/tunsay-portfolio/static/js/365.6e6dbd6a.chunk.js.map",
+    "408.61599ef2.chunk.js.map": "/tunsay-portfolio/static/js/408.61599ef2.chunk.js.map"
   },
   "entrypoints": [
     "static/css/main.f5215f68.css",
-    "static/js/main.391a58dc.js"
+    "static/js/main.08161c39.js"
   ]
 }
