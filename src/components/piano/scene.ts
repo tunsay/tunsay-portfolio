@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { FIRST_KEY, LAST_KEY, isBlack } from './keys'
+import { FALL_LOOKAHEAD, FIRST_KEY, LAST_KEY, FallingNote, isBlack } from './keys'
 
 /**
  * Le piano à queue en 3D (three.js), entièrement construit en code : caisse laquée
@@ -25,6 +25,14 @@ const BLACK_L = 0.095
 const BLACK_H = 0.022
 const KEY_TOP = 0.74
 const PRESS = 0.068 // angle d'enfoncement (rad)
+const BLACK_TOP = KEY_TOP - WHITE_H * 0.4 + BLACK_H
+
+// notes qui tombent : des barres lumineuses au-dessus de chaque touche, juste devant la caisse
+const FALL_HEIGHT = 0.5
+const FALL_SPEED = FALL_HEIGHT / FALL_LOOKAHEAD
+const FALL_Z = 0.035
+const FALL_Z_BLACK = 0.02
+const MAX_BARS = 320
 
 // caisse
 const RIM_BOTTOM = 0.62
@@ -113,6 +121,17 @@ export class PianoScene {
   private raf = 0
   private visible = true
   private frameHook: (() => boolean) | null = null
+  private falling: FallingNote[] = []
+  private bars!: THREE.InstancedMesh
+  private barColors = { white: new THREE.Color(), black: new THREE.Color() }
+  private tmp = { m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), c: new THREE.Color() }
+  /** mouvement réduit demandé : pas de notes qui tombent (les touches s'enfoncent toujours) */
+  readonly showsFallingNotes = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  /** les notes qui tombent sont-elles à l'écran en ce moment ? (sinon, pas besoin de délai de départ) */
+  get fallingNotesOnScreen() {
+    return this.showsFallingNotes && this.visible
+  }
   private playback = new Set<number>()
   private nextPlayback = new Set<number>()
   private pointers = new Map<number, number>()
@@ -345,6 +364,60 @@ export class PianoScene {
     this.scene.add(slip)
 
     this.buildKeys()
+    this.buildBars()
+  }
+
+  private buildBars() {
+    // en mélange additif, une couleur plus sombre est aussi plus transparente : ça sert de fondu
+    const material = this.track(
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+        blending: THREE.CustomBlending,
+        blendEquation: THREE.AddEquation,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneFactor,
+        blendSrcAlpha: THREE.ZeroFactor,
+        blendDstAlpha: THREE.OneFactor,
+      })
+    )
+    this.bars = new THREE.InstancedMesh(this.track(new THREE.BoxGeometry(1, 1, 1)), material, MAX_BARS)
+    this.bars.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    this.bars.frustumCulled = false
+    this.barColors.white.copy(this.accent)
+    this.barColors.black.copy(this.accent).offsetHSL(0.05, 0, -0.1)
+    this.bars.setColorAt(0, this.barColors.white)
+    this.bars.count = 0
+    this.scene.add(this.bars)
+  }
+
+  /** place les barres : chacune descend vers sa touche et raccourcit pendant que la note sonne */
+  private updateBars() {
+    const { m, p, q, s, c } = this.tmp
+    let n = 0
+    for (const [dt, d, midi] of this.falling) {
+      if (n >= MAX_BARS) break
+      const key = this.keys.get(midi)
+      if (!key) continue
+      const black = isBlack(midi)
+      const base = black ? BLACK_TOP : KEY_TOP
+      const y0 = base + Math.max(0, dt) * FALL_SPEED
+      const y1 = Math.min(base + (dt + d) * FALL_SPEED, KEY_TOP + FALL_HEIGHT)
+      if (y1 - y0 < 0.002) continue
+      p.set(key.pivot.position.x, (y0 + y1) / 2, black ? FALL_Z_BLACK : FALL_Z)
+      s.set(black ? BLACK_W * 0.95 : WHITE_W * 0.8, y1 - y0, 0.012)
+      m.compose(p, q, s)
+      this.bars.setMatrixAt(n, m)
+      // fondu à l'entrée de la piste, en haut
+      const fade = Math.min(1, (KEY_TOP + FALL_HEIGHT - y0) / 0.1)
+      c.copy(black ? this.barColors.black : this.barColors.white).multiplyScalar(fade)
+      this.bars.setColorAt(n, c)
+      n++
+    }
+    this.bars.count = n
+    this.bars.instanceMatrix.needsUpdate = true
+    if (this.bars.instanceColor) this.bars.instanceColor.needsUpdate = true
   }
 
   private buildKeys() {
@@ -417,13 +490,15 @@ export class PianoScene {
   }
 
   /** pendant la lecture d'un morceau : appelé à chaque image, renvoie false quand c'est fini */
-  setFrameHook(hook: ((into: Set<number>) => boolean) | null) {
+  setFrameHook(hook: ((down: Set<number>, falling: FallingNote[], lookahead: number) => boolean) | null) {
     if (hook) {
-      this.frameHook = () => hook(this.nextPlayback)
+      this.frameHook = () => hook(this.nextPlayback, this.falling, this.showsFallingNotes ? FALL_LOOKAHEAD : 0)
     } else {
       this.frameHook = null
       this.playback.forEach((m) => this.release(m))
       this.playback.clear()
+      this.falling.length = 0
+      this.bars.count = 0
     }
     this.kick()
   }
@@ -452,6 +527,7 @@ export class PianoScene {
       const swap = this.playback
       this.playback = this.nextPlayback
       this.nextPlayback = swap
+      if (this.showsFallingNotes) this.updateBars()
       if (!busy) this.setFrameHook(null)
     }
     this.keys.forEach((key) => {

@@ -1,4 +1,5 @@
 import type { PianoSynth, Voice } from './synth'
+import type { FallingNote } from './keys'
 
 /** [début, durée touche, durée son (avec pédale), note MIDI, vélocité 0–1] — voir scripts/piano */
 export type NoteRow = [number, number, number, number, number]
@@ -22,6 +23,8 @@ export class PiecePlayer {
   private timer = 0
   private visualCursor = 0
   private down: NoteRow[] = []
+  private fallCursor = 0
+  private falling: NoteRow[] = []
   private stopped = false
   /** notes programmées par ce lecteur, avec l'heure audio où elles ont fini de sonner */
   private voices: { voice: Voice; end: number }[] = []
@@ -32,8 +35,9 @@ export class PiecePlayer {
     private onEnd: () => void
   ) {}
 
-  begin() {
-    this.start = this.synth.now + 0.15
+  /** `leadIn` : délai avant la première note (le temps que les notes qui tombent arrivent) */
+  begin(leadIn = 0.15) {
+    this.start = this.synth.now + leadIn
     this.tick()
     this.timer = window.setInterval(() => this.tick(), TICK_MS)
   }
@@ -51,7 +55,12 @@ export class PiecePlayer {
 
   /** position dans le morceau, en secondes */
   get position() {
-    return Math.max(0, this.synth.now - this.start)
+    return Math.max(0, this.clock)
+  }
+
+  /** comme position, mais négative pendant le délai de départ (pour l'animation) */
+  private get clock() {
+    return this.synth.now - this.start
   }
 
   get duration() {
@@ -83,7 +92,7 @@ export class PiecePlayer {
   downKeys(into: Set<number>) {
     into.clear()
     if (this.stopped) return into
-    const now = this.position
+    const now = this.clock
     const notes = this.piece.notes
     while (this.visualCursor < notes.length && notes[this.visualCursor][0] <= now) {
       this.down.push(notes[this.visualCursor])
@@ -92,5 +101,20 @@ export class PiecePlayer {
     this.down = this.down.filter((n) => n[0] + n[1] > now)
     this.down.forEach((n) => into.add(n[3]))
     return into
+  }
+
+  /** notes qui tombent : celles qui arrivent dans les `lookahead` secondes, et celles qui sonnent encore */
+  fallingNotes(lookahead: number, out: FallingNote[]) {
+    out.length = 0
+    if (this.stopped) return out
+    const now = this.clock
+    const notes = this.piece.notes
+    while (this.fallCursor < notes.length && notes[this.fallCursor][0] < now + lookahead) {
+      this.falling.push(notes[this.fallCursor])
+      this.fallCursor++
+    }
+    this.falling = this.falling.filter((n) => n[0] + n[1] > now)
+    this.falling.forEach((n) => out.push([n[0] - now, n[1], n[3]]))
+    return out
   }
 }

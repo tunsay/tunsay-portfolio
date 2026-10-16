@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, CSSProperties, KeyboardEvent 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlay, faStop } from '@fortawesome/free-solid-svg-icons'
 import { PIECES } from '../data/piano/pieces'
-import { KEYBOARD_NOTES } from './piano/keys'
+import { FALL_LOOKAHEAD, KEYBOARD_NOTES } from './piano/keys'
 import { PianoSynth, Voice } from './piano/synth'
 import { PiecePlayer } from './piano/player'
 import type { PianoScene } from './piano/scene'
@@ -44,8 +44,9 @@ function PianoBlock() {
 
   /** touches du morceau en cours sur le piano 3D (aussi quand la scène arrive après le lancement) */
   const attachPlayer = useCallback((player: PiecePlayer) => {
-    sceneRef.current?.setFrameHook((into) => {
-      player.downKeys(into)
+    sceneRef.current?.setFrameHook((down, falling, lookahead) => {
+      player.downKeys(down)
+      if (lookahead > 0) player.fallingNotes(lookahead, falling)
       return player.playing
     })
   }, [])
@@ -146,7 +147,8 @@ function PianoBlock() {
       setProgress(0)
     })
     playerRef.current = player
-    player.begin()
+    // avec les notes qui tombent, on attend que les premières arrivent sur le clavier
+    player.begin(sceneRef.current?.fallingNotesOnScreen ? FALL_LOOKAHEAD : 0.15)
     attachPlayer(player)
   }
 
