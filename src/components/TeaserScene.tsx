@@ -12,8 +12,9 @@ import pose6 from '../assets/poses/pose-6.webp'
  * apparaît en fondu pendant que la précédente s'efface (voir .pose en SCSS).
  *
  * Les images viennent du sprite fourni (détourées, alignées sur la pose 2) ;
- * « 1m » et « 3m » sont les poses 1 et 3 inversées pour regarder à gauche.
- * Repère : celui des images (495 × 440) ; il sert aussi à accrocher les traits.
+ * « 1m » et « 3m » sont les poses 1 et 3 inversées pour regarder à gauche, recalées sur
+ * l'écran du portable, avec le bas du dos de la pose 2.
+ * Repère : celui des images (508 × 449) ; il sert aussi à accrocher les traits.
  */
 
 export type PoseKey = '1' | '1m' | '2' | '3' | '3m' | '4' | '5' | '6'
@@ -32,19 +33,19 @@ const POSES: Record<PoseKey, string> = {
   '6': pose6,
 }
 
-export const SCENE_VIEWBOX = { x: 0, y: 0, w: 495, h: 440 }
+export const SCENE_VIEWBOX = { x: 0, y: 0, w: 508, h: 449 }
 
 /** Centre de l'écran du laptop : point visé par le zoom */
-export const SCREEN_CENTER: [number, number] = [241, 208]
+export const SCREEN_CENTER: [number, number] = [245, 227]
 
 /** Points du corps (fixes d'une pose à l'autre) où s'accrochent les six traits */
 export const SCENE_TARGETS: Record<string, [number, number]> = {
-  laptopTopLeft: [108, 176],
-  shoulderLeft: [129, 276],
-  lowerLeft: [119, 356],
-  laptopTopRight: [387, 176],
-  shoulderRight: [366, 276],
-  lowerRight: [376, 356],
+  laptopTopLeft: [83, 184],
+  shoulderLeft: [115, 300],
+  lowerLeft: [120, 388],
+  laptopTopRight: [408, 184],
+  shoulderRight: [391, 300],
+  lowerRight: [372, 388],
 }
 
 export default function TeaserScene({ pose }: { pose: PoseKey }) {

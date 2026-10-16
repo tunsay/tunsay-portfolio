@@ -26,11 +26,10 @@
   width: 100%;
 }
 
-// Image de la face « loisirs » de l'avatar. Même portrait, même taille : seule la
-// tenue change. En attendant la nouvelle image, c'est la même que côté job ;
-// pour la brancher : déposer le fichier dans src/assets/ et changer le nom ici.
+// Images des deux faces de l'avatar : même cadrage (portrait 0,64 de large pour 1 de
+// haut), seule la tenue change. L'avatar loisirs a été détouré (fond noir d'origine).
 $avatar-job: '../assets/me.png';
-$avatar-hobby: '../assets/me.png';
+$avatar-hobby: '../assets/me-hobby.webp';
 
 // .profil porte la perspective, l'inclinaison et le survol ; le flip se joue
 // dans .profil__flip (qui ne doit pas avoir overflow ni filter, ils aplatiraient la 3D)
