@@ -18,6 +18,7 @@
     "@types/node": "^16.18.61",
     "@types/react": "^18.2.37",
     "@types/react-dom": "^18.2.15",
+    "@types/three": "0.170.0",
     "lottie-web": "^5.13.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
@@ -27,6 +28,7 @@
     "react-scroll-parallax": "^3.4.4",
     "react-tilt": "^1.0.2",
     "sass": "^1.69.5",
+    "three": "0.170.0",
     "typescript": "^4.9.5",
     "web-vitals": "^2.1.4"
   },
@@ -57,6 +59,7 @@
     ]
   },
   "devDependencies": {
+    "@tonejs/midi": "2.0.28",
     "gh-pages": "^6.0.0"
   }
 }

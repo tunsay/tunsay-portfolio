@@ -25,3 +25,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 node_modules
+
+# partitions MIDI d'arrangements de fans : seulement en local (voir scripts/piano/build-pieces.mjs)
+scripts/piano/sources/*
+!scripts/piano/sources/gymnopedie-1.mid

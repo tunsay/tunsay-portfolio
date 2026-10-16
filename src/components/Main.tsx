@@ -11,6 +11,7 @@ import './Main.scss'
 
 // Partie loisirs (en cours) : chargée à part, les visiteurs côté job n'en paient pas le poids
 const FavoriteGames = lazy(() => import('./FavoriteGames'))
+const PianoBlock = lazy(() => import('./PianoBlock'))
 
 function Main() {
   const { mode } = useMode()
@@ -36,13 +37,20 @@ function Main() {
         <section className="home" id="home">
           <Home />
         </section>
-        {/* Partie loisirs : l'accueil puis le top 10 des jeux. Le reste est propre à la partie job */}
+        {/* Partie loisirs : l'accueil, le top 10 des jeux puis le piano. Le reste est propre à la partie job */}
         {mode === 'hobby' && (
-          <SectionBoundary>
-            <Suspense fallback={null}>
-              <FavoriteGames />
-            </Suspense>
-          </SectionBoundary>
+          <>
+            <SectionBoundary>
+              <Suspense fallback={null}>
+                <FavoriteGames />
+              </Suspense>
+            </SectionBoundary>
+            <SectionBoundary>
+              <Suspense fallback={null}>
+                <PianoBlock />
+              </Suspense>
+            </SectionBoundary>
+          </>
         )}
         {mode === 'job' && (
           <>

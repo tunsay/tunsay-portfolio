@@ -1,0 +1,226 @@
+@import './variables.scss';
+
+/* ── Au piano (partie loisirs) ───────────────────────
+   Un écran : le texte et les morceaux à gauche, le piano 3D à droite.
+   Sur tablette et téléphone, tout s'empile : texte, piano, morceaux. */
+
+.piano {
+  --pad-x: clamp(20px, 5vw, 96px);
+
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  scroll-snap-align: start;
+  display: grid;
+  grid-template-columns: minmax(280px, 0.75fr) minmax(0, 1.6fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'intro stage'
+    'pieces stage';
+  column-gap: clamp(24px, 4vw, 64px);
+  align-content: center;
+  padding: clamp(84px, 12vh, 124px) var(--pad-x) clamp(40px, 7vh, 72px);
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.piano__intro {
+  grid-area: intro;
+  align-self: end;
+}
+
+.piano__kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 clamp(8px, 1.6vh, 16px);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.piano__title {
+  margin: 0 0 clamp(12px, 2vh, 20px);
+  font-size: clamp(2rem, 6vh, 3.6rem);
+  font-weight: 700;
+  font-stretch: 78%;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+
+.piano__hint {
+  margin: 0 0 clamp(16px, 3vh, 28px);
+  max-width: 42ch;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* ── Le piano ─────────────────────────────────── */
+
+.piano__stage {
+  grid-area: stage;
+  position: relative;
+  height: min(76svh, 780px);
+  min-height: 340px;
+  border-radius: 18px;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+}
+
+.piano__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  // le défilement vertical reste possible au doigt ; un appui joue la touche
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.piano__status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+  color: var(--text-faint);
+}
+
+/* ── Les morceaux ─────────────────────────────── */
+
+.piano__pieces {
+  grid-area: pieces;
+  align-self: start;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.piano__piece {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 16px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgb(var(--bg-rgb) / 0.55);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  &.is-playing {
+    border-color: var(--accent);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .piano__piece:not(:disabled):hover {
+    border-color: var(--accent);
+  }
+}
+
+.piano__piece-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.85rem;
+
+  .piano__piece:disabled & {
+    background: var(--line);
+    color: var(--text-faint);
+  }
+}
+
+.piano__piece-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.piano__piece-title {
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+
+.piano__piece-meta {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+// progression du morceau : un trait d'accent au pied du bouton
+.piano__progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--accent);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+
+.piano__credit {
+  margin: 4px 0 0 4px;
+  font-size: 0.72rem;
+  color: var(--text-faint);
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* ── Tablette et téléphone ────────────────────── */
+
+@media (max-width: 900px) {
+  .piano {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas:
+      'intro'
+      'stage'
+      'pieces';
+    row-gap: 12px;
+    align-content: start;
+  }
+
+  .piano__stage {
+    height: 52svh;
+    min-height: 280px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piano__progress,
+  .piano__piece {
+    transition: none;
+  }
+}
