@@ -1,7 +1,7 @@
 {
   "files": {
-    "main.css": "/tunsay-portfolio/static/css/main.ab71be09.css",
-    "main.js": "/tunsay-portfolio/static/js/main.b713bdab.js",
+    "main.css": "/tunsay-portfolio/static/css/main.f5215f68.css",
+    "main.js": "/tunsay-portfolio/static/js/main.ea100f09.js",
     "static/css/436.8a3095e4.chunk.css": "/tunsay-portfolio/static/css/436.8a3095e4.chunk.css",
     "static/js/436.d374ef49.chunk.js": "/tunsay-portfolio/static/js/436.d374ef49.chunk.js",
     "static/js/139.555d71c7.chunk.js": "/tunsay-portfolio/static/js/139.555d71c7.chunk.js",
@@ -23,6 +23,7 @@
     "static/media/the-witcher-3-wild-hunt-art.jpg": "/tunsay-portfolio/static/media/the-witcher-3-wild-hunt-art.f0a734833b34cd6ec41d.jpg",
     "static/media/final-fantasy-ix-cover.jpg": "/tunsay-portfolio/static/media/final-fantasy-ix-cover.9cbcd36dde96054a0e8c.jpg",
     "static/media/bricolage-grotesque-latin-standard-normal.woff2": "/tunsay-portfolio/static/media/bricolage-grotesque-latin-standard-normal.e956cf557f2fb3fb7bed.woff2",
+    "static/media/me-hobby.webp": "/tunsay-portfolio/static/media/me-hobby.d2a6fde0f15f69b54c8c.webp",
     "static/media/mass-effect-trilogy-cover.jpg": "/tunsay-portfolio/static/media/mass-effect-trilogy-cover.45d3f9f1ad03e82d013b.jpg",
     "static/media/castlevania-symphony-of-the-night-cover.jpg": "/tunsay-portfolio/static/media/castlevania-symphony-of-the-night-cover.02452657a7ca1b4cc0d3.jpg",
     "static/media/the-legend-of-zelda-majora-s-mask-cover.jpg": "/tunsay-portfolio/static/media/the-legend-of-zelda-majora-s-mask-cover.d8d59c27f342dae681a8.jpg",
@@ -30,16 +31,16 @@
     "static/media/logo-retro-studios.png": "/tunsay-portfolio/static/media/logo-retro-studios.9ac257575a8544444960.png",
     "static/media/logo-capcom.png": "/tunsay-portfolio/static/media/logo-capcom.d5734948c4ba6bc34b2a.png",
     "static/media/logo-nintendo-ead.png": "/tunsay-portfolio/static/media/logo-nintendo-ead.6239287b4f092a9d1c18.png",
-    "static/media/pose-4.webp": "/tunsay-portfolio/static/media/pose-4.59bf677afefbc067f4bb.webp",
-    "static/media/pose-6.webp": "/tunsay-portfolio/static/media/pose-6.9f760da992dfa159e6ea.webp",
-    "static/media/pose-3.webp": "/tunsay-portfolio/static/media/pose-3.cf83de089d92931e4595.webp",
-    "static/media/pose-5.webp": "/tunsay-portfolio/static/media/pose-5.73ac9f4f346ee8167a58.webp",
-    "static/media/pose-1.webp": "/tunsay-portfolio/static/media/pose-1.e75afc5e3bf8bf805b88.webp",
+    "static/media/pose-4.webp": "/tunsay-portfolio/static/media/pose-4.5090ee8b3edf93f4d3ab.webp",
     "static/media/bricolage-grotesque-vietnamese-standard-normal.woff2": "/tunsay-portfolio/static/media/bricolage-grotesque-vietnamese-standard-normal.315cef462476639efb58.woff2",
-    "static/media/pose-1m.webp": "/tunsay-portfolio/static/media/pose-1m.af326e796361866f3355.webp",
-    "static/media/pose-3m.webp": "/tunsay-portfolio/static/media/pose-3m.b8a1e7ecbdefdd5737e7.webp",
     "static/media/cutive-mono-latin-400-normal.woff2": "/tunsay-portfolio/static/media/cutive-mono-latin-400-normal.4c9c9e99e165fb2515b3.woff2",
-    "static/media/pose-2.webp": "/tunsay-portfolio/static/media/pose-2.2c78271ff5eafac55638.webp",
+    "static/media/pose-6.webp": "/tunsay-portfolio/static/media/pose-6.776d612ce17d76ee5844.webp",
+    "static/media/pose-5.webp": "/tunsay-portfolio/static/media/pose-5.156f9c7db10cbe4d6282.webp",
+    "static/media/pose-3.webp": "/tunsay-portfolio/static/media/pose-3.a3d81bdfb89f83fa3b00.webp",
+    "static/media/pose-1.webp": "/tunsay-portfolio/static/media/pose-1.faed131482ed27508559.webp",
+    "static/media/pose-3m.webp": "/tunsay-portfolio/static/media/pose-3m.14389416a26d58692009.webp",
+    "static/media/pose-1m.webp": "/tunsay-portfolio/static/media/pose-1m.17472c3dda61371929a9.webp",
+    "static/media/pose-2.webp": "/tunsay-portfolio/static/media/pose-2.e217c2e0f30dacce5810.webp",
     "static/media/logo-fromsoftware.png": "/tunsay-portfolio/static/media/logo-fromsoftware.e5ea536fe1b954c1e4af.png",
     "static/media/cutive-mono-latin-ext-400-normal.woff2": "/tunsay-portfolio/static/media/cutive-mono-latin-ext-400-normal.97c46d4da3071f67b4ca.woff2",
     "static/media/cutive-mono-latin-400-normal.woff": "/tunsay-portfolio/static/media/cutive-mono-latin-400-normal.c033da0857b87a68c0df.woff",
@@ -50,15 +51,15 @@
     "static/media/cutive-mono-latin-ext-400-normal.woff": "/tunsay-portfolio/static/media/cutive-mono-latin-ext-400-normal.2b897b7bbfb16c5ae875.woff",
     "static/media/logo-konami.png": "/tunsay-portfolio/static/media/logo-konami.fb3d060faa9edfa29b2b.png",
     "index.html": "/tunsay-portfolio/index.html",
-    "main.ab71be09.css.map": "/tunsay-portfolio/static/css/main.ab71be09.css.map",
-    "main.b713bdab.js.map": "/tunsay-portfolio/static/js/main.b713bdab.js.map",
+    "main.f5215f68.css.map": "/tunsay-portfolio/static/css/main.f5215f68.css.map",
+    "main.ea100f09.js.map": "/tunsay-portfolio/static/js/main.ea100f09.js.map",
     "436.8a3095e4.chunk.css.map": "/tunsay-portfolio/static/css/436.8a3095e4.chunk.css.map",
     "436.d374ef49.chunk.js.map": "/tunsay-portfolio/static/js/436.d374ef49.chunk.js.map",
     "485.405a4243.chunk.js.map": "/tunsay-portfolio/static/js/485.405a4243.chunk.js.map",
     "453.c8758d88.chunk.js.map": "/tunsay-portfolio/static/js/453.c8758d88.chunk.js.map"
   },
   "entrypoints": [
-    "static/css/main.ab71be09.css",
-    "static/js/main.b713bdab.js"
+    "static/css/main.f5215f68.css",
+    "static/js/main.ea100f09.js"
   ]
 }
