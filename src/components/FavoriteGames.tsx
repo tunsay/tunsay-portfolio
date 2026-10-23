@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faChevronLeft, faChevronRight } from '@fortawesome/free-solid-svg-icons'
 import { games, IGDB_CREDIT } from '../data/games.generated'
 import { loved } from '../data/gamesLoved'
+import { useScreenFocus } from './useScreenFocus'
 import './FavoriteGames.scss'
 
 /**
@@ -46,6 +47,8 @@ function FavoriteGames() {
     setTrackEl(el)
   }, [])
   const [active, setActive] = useState(0)
+  // à l'écran, les flèches du clavier font défiler le carrousel sans clic préalable ; hors de l'écran, plus du tout
+  useScreenFocus(trackRef)
   // Dernière diapositive visée : deux clics rapides sur « suivant » doivent avancer de deux crans,
   // même si le défilement fluide du premier n'est pas fini (l'état `active` n'est mis à jour
   // qu'à l'image suivante, et seulement une fois la moitié franchie).

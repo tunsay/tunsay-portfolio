@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, CSSProperties, KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, CSSProperties, FocusEvent, KeyboardEvent } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlay, faStop } from '@fortawesome/free-solid-svg-icons'
 import { PIECES } from '../data/piano/pieces'
@@ -6,6 +6,7 @@ import { FALL_LOOKAHEAD, KEYBOARD_NOTES } from './piano/keys'
 import { PianoSynth, Voice } from './piano/synth'
 import { PiecePlayer } from './piano/player'
 import type { PianoScene } from './piano/scene'
+import { useScreenFocus } from './useScreenFocus'
 import './PianoBlock.scss'
 
 /**
@@ -121,6 +122,10 @@ function PianoBlock() {
     setProgress(0)
   }, [])
 
+  // à l'écran, le piano écoute le clavier sans qu'il faille cliquer dessus ; quand on le
+  // quitte, il se tait : morceau arrêté, notes tenues relâchées (onBlur)
+  useScreenFocus(stageRef, stopPiece)
+
   const playPiece = async (id: string) => {
     const piece = PIECES.find((p) => p.id === id)
     if (!piece?.load) return
@@ -162,29 +167,40 @@ function PianoBlock() {
     return () => window.clearInterval(timer)
   }, [playing])
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+  // écouté sur tout le bloc : le clavier joue encore après un clic sur un bouton de morceau
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const midi = KEYBOARD_NOTES[e.code]
     if (midi === undefined || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
     if (!e.repeat) noteOn(`k:${e.code}`, midi)
   }
 
-  const onKeyUp = (e: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyUp = (e: KeyboardEvent<HTMLElement>) => {
     if (KEYBOARD_NOTES[e.code] !== undefined) noteOff(`k:${e.code}`)
   }
 
   /** au doigt, le son n'est autorisé qu'au relevé du doigt, pas à l'appui : on le débloque ici */
   const unlockAudio = () => synthRef.current?.resume()
 
-  // le piano perd le focus : on relâche les touches du clavier encore tenues
-  const onBlur = () => {
+  // le bloc perd le focus : on relâche les touches du clavier encore tenues
+  const onBlur = (e: FocusEvent<HTMLElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return // du piano à un bouton de morceau
     Array.from(held.current.keys())
       .filter((id) => id.startsWith('k:'))
       .forEach(noteOff)
   }
 
   return (
-    <section className="piano" id="piano" aria-labelledby="piano-title" onPointerUp={unlockAudio} onTouchEnd={unlockAudio}>
+    <section
+      className="piano"
+      id="piano"
+      aria-labelledby="piano-title"
+      onPointerUp={unlockAudio}
+      onTouchEnd={unlockAudio}
+      onKeyDown={onKeyDown}
+      onKeyUp={onKeyUp}
+      onBlur={onBlur}
+    >
       <div className="piano__intro">
         <p className="piano__kicker">
           <span className="tilt-square" aria-hidden="true" />
@@ -195,7 +211,7 @@ function PianoBlock() {
         </h2>
         <p className="piano__hint">
           Lance un morceau, ou joue toi-même : à la souris, au doigt, ou avec la rangée du milieu de ton
-          clavier (Q S D F… en AZERTY) après avoir cliqué sur le piano.
+          clavier (Q S D F… en AZERTY).
         </p>
       </div>
 
@@ -205,9 +221,6 @@ function PianoBlock() {
         tabIndex={0}
         role="application"
         aria-label="Piano : clique sur les touches, ou joue avec la rangée du milieu du clavier"
-        onKeyDown={onKeyDown}
-        onKeyUp={onKeyUp}
-        onBlur={onBlur}
       >
         {status === 'loading' && <p className="piano__status">Accordage du piano…</p>}
         {status === 'no-3d' && (

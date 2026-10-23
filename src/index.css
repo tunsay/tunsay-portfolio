@@ -233,6 +233,13 @@ p {
   border-radius: 2px;
 }
 
+/* Bloc qui a pris le focus en arrivant à l'écran (useScreenFocus), pas à la touche Tab :
+   pas de cadre, il apparaîtrait à chaque défilement */
+[data-screen-focus]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
 code {
   font-family: var(--font-mono);
 }
