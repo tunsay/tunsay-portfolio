@@ -34,6 +34,12 @@ const FALL_Z = 0.035
 const FALL_Z_BLACK = 0.02
 const MAX_BARS = 320
 
+// cadrage : largeur minimale d'une touche blanche à l'écran, et nombre minimal de touches blanches visibles
+const MIN_WHITE_PX = 24
+const MIN_WHITES = 15
+/** décalage du clavier sous le centre de l'image (fraction de la hauteur) */
+const KEYS_LOW = 0.24
+
 // caisse
 const RIM_BOTTOM = 0.62
 const RIM_TOP = 0.98
@@ -460,14 +466,23 @@ export class PianoScene {
     if (!w || !h) return
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
-    // tout le piano dans le cadre : on recule jusqu'à ce que sa largeur et sa hauteur y tiennent
-    const target = new THREE.Vector3(0.1, 0.84, -0.5)
-    const dir = new THREE.Vector3(-0.18, 0.78, 1).normalize()
+    // le clavier de face, sur toute la largeur de l'écran ; sur un écran étroit, on zoome
+    // sur le milieu du clavier pour que les touches restent assez larges pour le doigt
+    const whites = Math.min(WHITE_COUNT, Math.max(MIN_WHITES, w / MIN_WHITE_PX))
+    const span = whites * WHITE_PITCH * 1.03
+    const middleC = this.keys.get(60)!.pivot.position.x
+    const room = (KEYS_W - span) / 2
+    const centerX = room > 0 ? Math.min(room, Math.max(-room, middleC)) : 0
+    const target = new THREE.Vector3(centerX, KEY_TOP, 0.08)
+    const dir = new THREE.Vector3(0, 0.85, 1).normalize()
     const vfov = (this.camera.fov * Math.PI) / 180
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect)
-    const dist = Math.max(1.0 / Math.tan(hfov / 2), 0.74 / Math.tan(vfov / 2))
+    // assez de recul aussi pour voir les notes tomber au-dessus du clavier (écrans très larges)
+    const dist = Math.max(span / 2 / Math.tan(hfov / 2), 0.3 / Math.tan(vfov / 2))
     this.camera.position.copy(target).addScaledVector(dir, dist)
     this.camera.lookAt(target)
+    // le clavier dans le bas de l'image, les notes qui tombent et la caisse au-dessus
+    this.camera.setViewOffset(w, h, 0, -KEYS_LOW * h, w, h)
     this.camera.updateProjectionMatrix()
     this.render()
   }
