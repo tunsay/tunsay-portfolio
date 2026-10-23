@@ -58,15 +58,29 @@ const PIECES = [
     file: 'song-of-storms.mid',
     url: 'https://www.vgmusic.com/music/console/nintendo/n64/sngofstrms.mid',
   },
+  {
+    // « Not Tomorrow 1 (v3.0) » par Nicholas Rees sur VGMusic : le thème de Lisa (Silent Hill).
+    // Arrangement d'ensemble ramené au piano : arpège de la guitare à la main gauche, mélodie
+    // du hautbois doublée à l'octave par l'orgue à la main droite ; on laisse le contre-arpège
+    // aigu (cristal), qui surchargerait le clavier.
+    id: 'lisa',
+    file: 'lisa.mid',
+    url: 'https://www.vgmusic.com/music/console/sony/ps1/Nottomorrow1.mid',
+    tracks: [0, 1, 3],
+    // le fichier commence par près de 3 s de silence
+    trimStart: true,
+    gain: 0.85,
+  },
 ]
 
 const round = (x) => Math.round(x * 1000) / 1000
 
-/** Toutes les notes jouables (sans les percussions), ramenées dans la tessiture du piano */
-function readNotes(file) {
+/** Toutes les notes jouables (sans les percussions, et seulement les pistes `tracks` si précisées), ramenées dans la tessiture du piano */
+function readNotes(file, tracks) {
   const midi = new Midi(fs.readFileSync(path.join(DIR, 'sources', file)))
   const notes = []
-  for (const track of midi.tracks) {
+  for (const [i, track] of midi.tracks.entries()) {
+    if (tracks && !tracks.includes(i)) continue
     if (track.instrument.percussion || track.channel === 9) continue
     for (const n of track.notes) {
       let m = n.midi
@@ -101,7 +115,11 @@ function build(piece) {
     console.log(`${piece.id} : sources/${piece.file} absent, JSON existant conservé (à retélécharger depuis ${piece.url})`)
     return
   }
-  let notes = readNotes(piece.file)
+  let notes = readNotes(piece.file, piece.tracks)
+  if (piece.trimStart && notes.length) {
+    const t0 = notes[0].t
+    notes = notes.map((n) => ({ ...n, t: n.t - t0 }))
+  }
 
   // déroulé des reprises (en mesures du fichier source)
   if (piece.sections) {

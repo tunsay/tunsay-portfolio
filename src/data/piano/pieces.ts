@@ -52,6 +52,8 @@ export const PIECES: PianoPiece[] = [
     title: 'Le thème de Lisa',
     composer: 'Akira Yamaoka',
     from: 'Silent Hill',
-    credit: 'Partition à venir',
+    credit: 'Arrangement MIDI de Nicholas Rees (VGMusic)',
+    creditUrl: 'https://www.vgmusic.com/music/console/sony/ps1/',
+    load: () => import('./lisa.json').then(json),
   },
 ]
