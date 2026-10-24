@@ -96,7 +96,12 @@ export function buildGraveyard(kit: ToonKit, hw: number, hd: number): Farm {
   const roofGeo = track(new THREE.ExtrudeGeometry(roof, { depth: 1.8, bevelEnabled: false }))
   roofGeo.translate(0, 0, -0.9)
   crypt.add(at(kit.mesh(roofGeo, '#4a4f69', 0), 0, 1.6, 0))
-  crypt.add(at(kit.mesh(kit.box(0.7, 1.0, 0.05, 0.02), '#1c1830', 0.015), 0, 0.5, 0.81))
+  // l'ouverture sombre, et sa porte sur gonds (côté gauche) : c'est de là que sort le gros mouton
+  crypt.add(at(kit.mesh(kit.box(0.7, 1.0, 0.04, 0.02), '#07050d', 0), 0, 0.5, 0.8))
+  const lair = at(new THREE.Group(), -0.35, 0, 0.83)
+  lair.add(at(kit.mesh(kit.box(0.7, 1.0, 0.05, 0.02), '#4b3a2a', 0.015), 0.35, 0.5, 0))
+  ;[0.25, 0.75].forEach((y) => lair.add(at(kit.mesh(kit.box(0.72, 0.06, 0.06, 0.01), '#2a2030', 0), 0.35, y, 0.03)))
+  crypt.add(lair)
   ;[-0.85, 0.85].forEach((x) => crypt.add(at(kit.mesh(kit.cylinder(0.12, 0.14, 1.6, 12), '#9aa0b8', 0.02), x, 0.8, 0.85)))
   group.add(crypt)
 
@@ -161,6 +166,7 @@ export function buildGraveyard(kit: ToonKit, hw: number, hd: number): Farm {
 
   return {
     group,
+    lair,
     critters: [],
     update(now: number) {
       lamps.forEach(({ light, phase }) => {

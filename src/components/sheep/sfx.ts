@@ -400,25 +400,78 @@ export class FarmSfx {
     })
   }
 
-  /** plouf : on plonge dans la mare (vers le niveau secret) */
-  splash() {
+  // ── le gros mouton de la crypte ──
+
+  /** un pas lourd qui fait trembler le sol */
+  stomp() {
     if (!this.live) return
     const t = this.ctx.currentTime
-    this.osc('sine', t, 0.25, this.gain(t, 0.5, 0.005, 0.25), 900, 160)
+    this.osc('sine', t, 0.22, this.gain(t, 0.75, 0.004, 0.22), 75, 38)
+    this.burst(t, 0.08, this.gain(t, 0.25, 0.003, 0.08), 'lowpass', 300)
+  }
+
+  /** il souffle par les naseaux, furieux */
+  snort() {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    this.burst(t, 0.45, this.gain(t, 0.55, 0.05, 0.4), 'bandpass', 700, 0.7)
+    this.osc('sawtooth', t, 0.35, this.gain(t, 0.08, 0.05, 0.3), 95, 70)
+  }
+
+  /** le sabot qui gratte le sol avant de charger */
+  scrape() {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    this.burst(t, 0.18, this.gain(t, 0.35, 0.01, 0.17), 'highpass', 1800, 0.5)
+  }
+
+  /** le bras qui tourne en moulinet : un « vouf » qui fend l'air */
+  swoosh() {
+    if (!this.live) return
+    const t = this.ctx.currentTime
     const src = this.ctx.createBufferSource()
     src.buffer = this.noise
     const f = this.ctx.createBiquadFilter()
     f.type = 'bandpass'
-    f.Q.value = 0.9
-    f.frequency.setValueAtTime(2200, t)
-    f.frequency.exponentialRampToValueAtTime(500, t + 0.5)
-    src.connect(f).connect(this.gain(t, 0.45, 0.01, 0.5))
+    f.Q.value = 2
+    f.frequency.setValueAtTime(400, t)
+    f.frequency.exponentialRampToValueAtTime(2200, t + 0.18)
+    f.frequency.exponentialRampToValueAtTime(600, t + 0.35)
+    src.connect(f).connect(this.gain(t, 0.45, 0.12, 0.25))
     src.start(t)
-    src.stop(t + 0.6)
-    ;[0.18, 0.3, 0.41].forEach((d, i) => {
-      const at = t + d
-      this.osc('sine', at, 0.08, this.gain(at, 0.15, 0.003, 0.08), 700 + i * 260, 1400 + i * 300)
-    })
+    src.stop(t + 0.45)
+  }
+
+  /** le coup de poing : « BAFF » */
+  bonk() {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    this.osc('square', t, 0.12, this.gain(t, 0.35, 0.002, 0.12), 380, 900)
+    this.osc('sine', t, 0.3, this.gain(t, 0.8, 0.002, 0.3), 160, 55)
+    this.burst(t, 0.1, this.gain(t, 0.4, 0.002, 0.1), 'bandpass', 1200, 1)
+  }
+
+  /** le loup s'envole : sifflet à coulisse qui monte, puis petit « ting » d'étoile tout là-haut */
+  whistle(dur = 1.2) {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    const o = this.osc('sine', t, dur, this.gain(t, 0.25, 0.05, dur), 500, 2200)
+    const vib = this.ctx.createOscillator()
+    vib.frequency.value = 9
+    const depth = this.ctx.createGain()
+    depth.gain.value = 18
+    vib.connect(depth).connect(o.frequency)
+    vib.start(t)
+    vib.stop(t + dur + 0.05)
+    const at = t + dur
+    ;[2637, 3520].forEach((f, i) => this.osc('sine', at + i * 0.08, 0.4, this.gain(at + i * 0.08, 0.18, 0.002, 0.4), f))
+  }
+
+  /** chute depuis le ciel : sifflet qui descend */
+  fall(dur = 1) {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    this.osc('sine', t, dur, this.gain(t, 0.2, 0.05, dur), 1800, 300)
   }
 
   /** l'OVNI : le « ouiii-ouuu » chevrotant d'un thérémine de film de science-fiction */

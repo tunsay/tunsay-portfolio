@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { Cell, Dir, EXIT_X, GameState, Outcome, SECRETS, SECRET_LEVEL, STEP, initialState, isWall, levelSize } from './level'
+import { Cell, Dir, EXIT_X, GameState, Outcome, SECRETS, SECRET_LEVEL, STEP, initialState, isWall, levelSize, sleepersOf } from './level'
 import { ToonKit, at } from './toon'
-import { buildSheep, buildUfo, buildWolf, SheepRig, UfoRig, WolfRig } from './models'
+import { buildBrute, buildSheep, buildUfo, buildWolf, BruteRig, SheepRig, UfoRig, WolfRig } from './models'
 import { buildGraveyard } from './graveyard'
 import { buildPatchwork } from './patchwork'
 import { buildFarm, Critter, Farm } from './decor'
@@ -36,8 +36,6 @@ export interface SheepSceneOptions {
   sound: () => FarmSfx | null
   /** clic sur la lucarne, la porte ou la barrière (seulement quand ils sont cliquables) */
   onPick: (spot: Hotspot) => void
-  /** clic sur la mare du premier niveau (passage vers le niveau secret) ; absent : la mare ne réagit pas */
-  onLake?: () => void
 }
 
 const BOARD_Y = 0.3
@@ -143,6 +141,18 @@ interface SheepActor {
   bleatT0: number
   bleatLen: number
   bleatAt: number
+  /** il dort (tête basse, yeux fermés, des « Z » qui s'envolent) jusqu'à ce qu'on le cogne */
+  asleep: boolean
+  zs: THREE.Sprite[]
+}
+
+/** une étape du trajet du gros mouton : d'un point à un autre, avec un saut */
+interface Leg {
+  from: THREE.Vector3
+  to: THREE.Vector3
+  t0: number
+  dur: number
+  hop: number
 }
 
 interface Bit {
@@ -212,6 +222,34 @@ export class SheepScene {
   private spinTurn = new THREE.Group()
   private ufo!: UfoRig
   /** l'enlèvement par l'OVNI en cours : il emporte le loup et le dépose au niveau suivant */
+  private zTexture = this.makeZ()
+  /** le gros mouton furieux de la crypte, sa scène, l'étoile où disparaît le loup, et les étoiles qui tournent autour de sa tête à l'atterrissage */
+  private bullyRig!: BruteRig
+  private bully: {
+    t0: number
+    next: GameState
+    legs: Leg[]
+    tArrive: number
+    tImpact: number
+    tSwap: number
+    tEnd: number
+    /** du gros mouton vers le loup */
+    dir: THREE.Vector3
+    launch: THREE.Vector3
+    start: THREE.Vector3
+    swapped: boolean
+    cues: Set<string>
+    /** la porte de la crypte (sur gonds), et les points devant et derrière elle */
+    lair: THREE.Object3D | null
+    inside: THREE.Vector3
+    outFront: THREE.Vector3
+  } | null = null
+  private twinkle!: THREE.Sprite
+  /** les onomatopées : « ! » quand il voit le loup, « BAFF ! » au coup de poing */
+  private bang!: THREE.Sprite
+  private baff!: THREE.Sprite
+  private dizzy = new THREE.Group()
+  private dizzyT0 = -10
   private abduction: {
     t0: number
     from: Stage
@@ -259,6 +297,7 @@ export class SheepScene {
     this.buildParticles()
     this.buildArrow()
     this.buildSpinHint()
+    this.buildBully()
     this.ufo = buildUfo(this.kit)
     this.scene.add(this.ufo.root)
     this.loadLevel(state)
@@ -308,6 +347,12 @@ export class SheepScene {
     this.showSpinHint(false)
     this.abduction = null
     this.ufo.root.visible = false
+    this.bully = null
+    this.bullyRig.root.visible = false
+    this.twinkle.visible = false
+    this.bang.visible = false
+    this.baff.visible = false
+    this.dizzyT0 = -10
     this.sky.set(ambienceOf(state.level))
 
     this.dropSheep(this.sheep)
@@ -481,23 +526,573 @@ export class SheepScene {
     }
   }
 
-  /** l'OVNI a quitté l'écran : le niveau suivant se construit loin de là, le loup y attend d'être déposé */
-  private swapForAbduction(now: number) {
-    const ab = this.abduction!
-    const origin = ab.from.origin.clone().add(new THREE.Vector3(70, 0, -25))
+  /**
+   * Le loup a quitté l'écran par le ciel : le niveau suivant se construit loin de là (hors de
+   * vue), avec ses moutons qui tomberont après `sheepDelay` s ; renvoie la case de départ du loup.
+   */
+  private jumpToStage(next: GameState, now: number, sheepDelay: number) {
+    const from = this.stage
+    const origin = from.origin.clone().add(new THREE.Vector3(70, 0, -25))
     this.disposeStage(this.previous)
-    this.previous = ab.from
+    this.previous = from
     this.previous.farm.dispose()
-    this.stage = this.buildStage(ab.next.level, origin)
+    this.stage = this.buildStage(next.level, origin)
     this.dropSheep(this.leaving)
     this.leaving = []
     this.dropSheep(this.sheep)
-    this.sheep = this.buildSheep(ab.next, now + 2.6)
-    ab.start = this.cell(ab.next.wolf)
-    this.wolf.mover.place(ab.start)
+    this.sheep = this.buildSheep(next, now + sheepDelay)
+    const start = this.cell(next.wolf)
+    this.wolf.mover.place(start)
     this.wolf.yaw = this.wolf.yawTarget = 0
+    return start
+  }
+
+  /** l'OVNI a quitté l'écran : le loup attend, au-dessus du niveau suivant, d'être déposé */
+  private swapForAbduction(now: number) {
+    const ab = this.abduction!
+    ab.start = this.jumpToStage(ab.next, now, 2.6)
     this.ufo.root.position.copy(ab.start).add(new THREE.Vector3(0, 14, 0))
     ab.swapped = true
+  }
+
+  // ── le gros mouton de la crypte ──────────────────
+
+  private buildBully() {
+    const rig = buildBrute(this.kit)
+    rig.root.scale.setScalar(1.7)
+    rig.root.visible = false
+    this.scene.add(rig.root)
+    this.bullyRig = rig
+    this.twinkle = this.sprite(this.drawStar())
+    this.bang = this.sprite(this.drawText('!', '#ff2b3d', 96, 128, false))
+    this.baff = this.sprite(this.drawText('BAFF !', '#ffd21f', 60, 256, true))
+    for (let i = 0; i < 3; i++) this.dizzy.add(at(this.kit.mesh(this.kit.sphere(0.07, 8), '#ffd21f', 0.01), 0, 0, 0))
+    this.dizzy.visible = false
+    this.scene.add(this.dizzy)
+  }
+
+  /** une image plate toujours tournée vers la caméra, dessinée par-dessus le reste */
+  private sprite(texture: THREE.Texture) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false, fog: false }))
+    s.visible = false
+    s.renderOrder = 10
+    this.scene.add(s)
+    return s
+  }
+
+  private drawStar() {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 64
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#fff6b0'
+    ctx.beginPath()
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      const r = i % 2 ? 9 : 30
+      ctx.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r)
+    }
+    ctx.fill()
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    return texture
+  }
+
+  /** une onomatopée de bande dessinée : grosses lettres cernées de sombre, sur une explosion blanche */
+  private drawText(text: string, color: string, size: number, width: number, burst: boolean) {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = 128
+    const ctx = canvas.getContext('2d')!
+    if (burst) {
+      ctx.beginPath()
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * Math.PI * 2
+        const r = i % 2 ? 0.62 : 0.98
+        ctx.lineTo(width / 2 + Math.cos(a) * r * (width / 2 - 4), 64 + Math.sin(a) * r * 60)
+      }
+      ctx.closePath()
+      ctx.fillStyle = '#ffffff'
+      ctx.fill()
+      ctx.lineWidth = 6
+      ctx.strokeStyle = '#21102c'
+      ctx.stroke()
+    }
+    ctx.font = `900 ${size}px sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = size * 0.2
+    ctx.strokeStyle = '#21102c'
+    ctx.strokeText(text, width / 2, 68)
+    ctx.fillStyle = color
+    ctx.fillText(text, width / 2, 68)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    return texture
+  }
+
+  /**
+   * Les cinq dormeurs sont réveillés : la crypte tremble, la porte s'ouvre, un gros mouton
+   * bagarreur sort, debout sur ses pattes, regarde à gauche, à droite… voit le loup, s'énerve,
+   * et vient droit sur lui par le plus court chemin (entre les caisses et les moutons). Il se
+   * met en garde, fait tourner son bras en moulinet et l'envoie d'un uppercut valdinguer dans
+   * le ciel, comme un légionnaire dans Astérix ; le loup retombe au niveau secret. Tout est
+   * joué d'avance ; renvoie la durée (s).
+   */
+  charge(next: GameState) {
+    const now = this.now
+    const s = this.stage
+    const level = s.level
+    const { width, height } = levelSize(level)
+    const w = this.wolf
+    w.walk = []
+    const wx = Math.round(w.mover.to.x - s.origin.x - 0.5 + s.hw)
+    const wy = Math.round(w.mover.to.z - s.origin.z - 0.5 + s.hd)
+    const sheepAt = new Set(
+      this.sheep
+        .filter((a) => a.mode !== 'gone')
+        .map((a) => `${Math.round(a.mover.to.x - s.origin.x - 0.5 + s.hw)},${Math.round(a.mover.to.z - s.origin.z - 0.5 + s.hd)}`)
+    )
+    const free = (x: number, y: number) =>
+      x >= 0 && y >= 0 && x < width && y < height && !isWall(level, x, y) && !sheepAt.has(`${x},${y}`) && !(x === wx && y === wy)
+
+    // le plus court chemin vers le loup : distances depuis les cases qui le touchent
+    const dist = new Map<string, number>()
+    let front: [number, number][] = []
+    Object.values(STEP).forEach(([dx, dy]) => {
+      if (free(wx + dx, wy + dy)) {
+        dist.set(`${wx + dx},${wy + dy}`, 0)
+        front.push([wx + dx, wy + dy])
+      }
+    })
+    while (front.length) {
+      const nextFront: [number, number][] = []
+      front.forEach(([x, y]) =>
+        Object.values(STEP).forEach(([dx, dy]) => {
+          const k = `${x + dx},${y + dy}`
+          if (free(x + dx, y + dy) && !dist.has(k)) {
+            dist.set(k, dist.get(`${x},${y}`)! + 1)
+            nextFront.push([x + dx, y + dy])
+          }
+        })
+      )
+      front = nextFront
+    }
+    // la porte de la crypte ; il entre sur le plateau par la rangée du fond, au plus près
+    const lair = s.farm.lair ?? null
+    const door = new THREE.Vector3()
+    lair?.localToWorld(door.set(0.35, 0, 0))
+    door.y = 0
+    const doorX = door.x - s.origin.x - 0.5 + s.hw
+    let entry: [number, number] | null = null
+    let bestScore = Infinity
+    for (let x = 0; x < width; x++) {
+      const d = dist.get(`${x},0`)
+      if (d === undefined) continue
+      const score = Math.abs(x - doorX) * 1.5 + d
+      if (score < bestScore) {
+        bestScore = score
+        entry = [x, 0]
+      }
+    }
+    /** la case voisine qui rapproche d'un pas du loup */
+    const downhill = (x: number, y: number) => {
+      const here = dist.get(`${x},${y}`)!
+      const [dx, dy] = Object.values(STEP).find(([sx, sy]) => dist.get(`${x + sx},${y + sy}`) === here - 1)!
+      return [x + dx, y + dy] as [number, number]
+    }
+    const path: [number, number][] = []
+    if (entry) {
+      let cell = entry
+      path.push(cell)
+      while (dist.get(`${cell[0]},${cell[1]}`)! > 0) {
+        cell = downhill(cell[0], cell[1])
+        path.push(cell)
+      }
+    } else {
+      // le loup est emmuré : le gros mouton saute par-dessus tout, jusqu'à côté de lui
+      const ex = Math.max(0, Math.min(width - 1, Math.round(doorX)))
+      path.push([ex, 0], [wx, Math.max(0, wy - 1)])
+    }
+
+    // le trajet, après la scène devant la crypte : marche jusqu'à la clôture, saut, puis case par case
+    const inside = door.clone().add(new THREE.Vector3(0, 0, -0.6))
+    const outFront = door.clone().add(new THREE.Vector3(0, 0, 1.3))
+    const legs: Leg[] = []
+    let t = now + 5
+    const add = (from: THREE.Vector3, to: THREE.Vector3, dur: number, hop: number) => {
+      legs.push({ from: from.clone(), to: to.clone(), t0: t, dur, hop })
+      t += dur
+    }
+    const fence = this.cellOf(s, { x: path[0][0], y: -1.3 })
+    fence.y = 0
+    const steps = Math.max(1, Math.round(outFront.distanceTo(fence) / 0.8))
+    for (let i = 0; i < steps; i++) {
+      add(new THREE.Vector3().lerpVectors(outFront, fence, i / steps), new THREE.Vector3().lerpVectors(outFront, fence, (i + 1) / steps), 0.32, 0.05)
+    }
+    add(fence, this.cellOf(s, { x: path[0][0], y: path[0][1] }), 0.65, 1.3)
+    for (let i = 1; i < path.length; i++) add(this.cellOf(s, { x: path[i - 1][0], y: path[i - 1][1] }), this.cellOf(s, { x: path[i][0], y: path[i][1] }), 0.34, 0.05)
+    const last = legs[legs.length - 1].to
+    const wolfAt = this.cellOf(s, { x: wx, y: wy })
+    const dir = wolfAt.clone().sub(last).setY(0).normalize()
+
+    const tArrive = t
+    const tImpact = tArrive + 2.6
+    const tSwap = tImpact + 1.7
+    this.bully = {
+      t0: now,
+      next,
+      legs,
+      tArrive,
+      tImpact,
+      tSwap,
+      tEnd: tSwap + 2.2,
+      dir,
+      launch: wolfAt,
+      start: new THREE.Vector3(),
+      swapped: false,
+      cues: new Set(),
+      lair,
+      inside,
+      outFront,
+    }
+    this.setSecret(null, false)
+    this.showSpinHint(false)
+    this.slide = null
+    this.winAt = -1
+    this.bullyRig.root.visible = false
+    this.bullyRig.root.position.copy(inside)
+    return this.bully.tEnd - now
+  }
+
+  /** le cri du gros mouton : un « BÊÊÊÊ » grave et furieux */
+  private bleatBig() {
+    this.opts.sound()?.bleat({ pitch: 0.42, length: 1.1, volume: 1.4 })
+  }
+
+  /** pose des bras : chevrons (coudes en dehors, poings aux hanches), garde de boxeur, poings qui tremblent de rage */
+  private armPose(arm: number, pose: 'chevron' | 'guard' | 'rage', swing = 0, now = 0) {
+    const s = arm === 0 ? -1 : 1
+    const { top, mid } = this.bullyRig.arms[arm]
+    if (pose === 'chevron') {
+      top.rotation.set(swing, 0, s * 0.95)
+      mid.rotation.set(0, 0, -s * 1.95)
+    } else if (pose === 'guard') {
+      top.rotation.set(-1.2 + swing, 0, s * 0.35)
+      mid.rotation.set(-1.55, 0, 0)
+    } else {
+      top.rotation.set(-2.3 + Math.sin(now * 32 + arm) * 0.18, 0, s * 0.4)
+      mid.rotation.set(-0.7, 0, 0)
+    }
+  }
+
+  private updateBully(now: number) {
+    const b = this.bully
+    if (!b) return
+    const r = this.bullyRig
+    const once = (cue: string, fn: () => void) => {
+      if (!b.cues.has(cue)) {
+        b.cues.add(cue)
+        fn()
+      }
+    }
+    const sfx = this.opts.sound()
+    const wolf = this.wolf
+    const wr = wolf.rig.root
+    const e = now - b.t0
+
+    if (!b.swapped) {
+      const crypt = b.lair?.parent ?? null
+      const toWolf = Math.atan2(b.launch.x - r.root.position.x, b.launch.z - r.root.position.z)
+      // la crypte tremble, cogne… puis la porte s'ouvre
+      if (crypt) {
+        const k = e < 1.3 ? 1 - e / 1.3 : 0
+        crypt.rotation.z = e < 1.3 ? Math.sin(e * 45) * 0.045 * (0.4 + k) : 0
+        crypt.scale.set(1, e < 1.3 ? 1 + Math.abs(Math.sin(e * 22)) * 0.04 : 1, 1)
+      }
+      ;[0.1, 0.55, 1.0].forEach((at, i) => {
+        if (e >= at)
+          once(`knock${i}`, () => {
+            sfx?.stomp()
+            sfx?.wood(1)
+            this.shakeT0 = now
+            this.shakeAmp = 0.05
+          })
+      })
+      if (b.lair) b.lair.rotation.y = e < 1.3 ? 0 : -1.75 * ease(clamp01((e - 1.3) / 0.35))
+      if (e >= 1.3) once('open', () => sfx?.creak())
+
+      const pos = new THREE.Vector3()
+      let yaw = 0
+      let walking = false
+      let bob = 0
+      let lean = 0
+      let headYaw = 0
+      let puff = 1
+      let squint = 0.75
+      r.root.visible = e >= 1.45
+      this.bang.visible = false
+      this.baff.visible = false
+
+      if (e < 2.7) {
+        // il sort de la crypte, debout, en se dandinant
+        pos.lerpVectors(b.inside, b.outFront, clamp01((e - 1.45) / 1.25))
+        walking = e >= 1.45
+        squint = 1
+      } else if (e < 4.1) {
+        // il regarde ce qui se passe : à gauche, à droite… et voit le loup
+        pos.copy(b.outFront)
+        squint = 1
+        headYaw = e < 3.1 ? -0.9 * ease((e - 2.7) / 0.4) : e < 3.5 ? -0.9 + 1.8 * ease((e - 3.1) / 0.4) : 0.9 + (wrap(toWolf) - 0.9) * ease(Math.min(1, (e - 3.5) / 0.15))
+        if (e >= 3.6) {
+          once('bang', () => {
+            this.bleatBig()
+            this.shakeT0 = now
+            this.shakeAmp = 0.06
+          })
+          const k = clamp01((e - 3.6) / 0.5)
+          this.bang.visible = true
+          r.head.getWorldPosition(this.bang.position)
+          this.bang.position.y += 1.1 + Math.sin(k * Math.PI) * 0.2
+          this.bang.scale.setScalar(1.4 * (k < 0.3 ? k / 0.3 : 1))
+          squint = 1.35
+        }
+      } else if (e < 5) {
+        // il s'énerve : tape du pied, gonfle le poitrail, poings en l'air, vapeur par les oreilles
+        pos.copy(b.outFront)
+        yaw = toWolf
+        const k = (e - 4.1) / 0.9
+        bob = Math.abs(Math.sin(k * Math.PI * 2)) * 0.25
+        puff = 1 + Math.sin(k * Math.PI) * 0.15
+        if (e >= 4.2) once('stamp1', () => {
+          sfx?.stomp()
+          sfx?.snort()
+          this.steam()
+        })
+        if (e >= 4.65) once('stamp2', () => {
+          sfx?.stomp()
+          this.steam()
+        })
+      } else if (now < b.tArrive) {
+        // il vient droit sur le loup
+        const i = b.legs.findIndex((l) => now < l.t0 + l.dur)
+        const leg = b.legs[Math.max(0, i)]
+        const k = clamp01((now - leg.t0) / leg.dur)
+        pos.lerpVectors(leg.from, leg.to, k)
+        pos.y += leg.hop * Math.sin(Math.PI * k)
+        const dx = leg.to.x - leg.from.x
+        const dz = leg.to.z - leg.from.z
+        yaw = Math.abs(dx) + Math.abs(dz) > 0.01 ? Math.atan2(dx, dz) : toWolf
+        walking = leg.hop < 0.5
+        lean = 0.12
+        b.legs.forEach((l, n) => {
+          if (now >= l.t0 + l.dur && n <= i)
+            once(`step${n}`, () => {
+              sfx?.stomp()
+              this.shakeT0 = now
+              this.shakeAmp = 0.04
+            })
+        })
+      } else {
+        pos.copy(b.legs[b.legs.length - 1].to)
+        yaw = Math.atan2(b.dir.x, b.dir.z)
+        const g = now - b.tArrive
+        if (g < 1.4) {
+          // la garde : poings levés, il sautille comme un boxeur
+          bob = Math.abs(Math.sin(g * 9)) * 0.08
+          lean = 0.1
+          if (g >= 0.3) once('guard', () => sfx?.snort())
+        } else if (now < b.tImpact - 0.15) {
+          // il prend son élan : le bras droit tourne en moulinet
+          lean = -0.18
+          pos.addScaledVector(b.dir, -0.15)
+          if (g >= 1.45) once('whirl1', () => sfx?.swoosh())
+          if (g >= 1.85) once('whirl2', () => sfx?.swoosh())
+        } else if (now < b.tImpact) {
+          // l'uppercut
+          lean = 0.35
+          pos.addScaledVector(b.dir, 0.25)
+        } else {
+          // le choc ; il garde le poing en l'air, puis se redresse, fier de lui
+          const k = clamp01((now - b.tImpact) / 0.6)
+          lean = 0.35 * (1 - k)
+          pos.addScaledVector(b.dir, 0.25 * (1 - k))
+          once('proud', () => this.bleatBig())
+        }
+      }
+
+      r.root.position.set(pos.x, pos.y + bob, pos.z)
+      r.root.rotation.y = towards(r.root.rotation.y, yaw, 0.25)
+      r.body.rotation.x = lean
+      r.chest.scale.setScalar(puff)
+      r.head.rotation.y = headYaw
+      r.eyes.forEach((eye) => eye.scale.set(squint, squint, squint))
+      // les jambes : pas lourds en marchant, campé en garde
+      const phase = now * 9
+      const g = now - b.tArrive
+      r.legs.forEach((leg, i) => {
+        const p = phase + i * Math.PI
+        leg.top.rotation.x = walking ? Math.sin(p) * 0.55 : g >= 0 ? -0.25 : 0
+        leg.mid.rotation.x = walking ? Math.max(0, Math.sin(p + Math.PI / 2)) * 0.8 : g >= 0 ? 0.45 : 0
+      })
+      if (walking) {
+        r.root.position.y += Math.abs(Math.sin(phase)) * 0.06
+        r.body.rotation.z = Math.sin(phase) * 0.06
+      } else r.body.rotation.z = 0
+      // les bras
+      if (e >= 4.1 && e < 5) {
+        this.armPose(0, 'rage', 0, now)
+        this.armPose(1, 'rage', 0, now)
+      } else if (now >= b.tArrive) {
+        this.armPose(0, 'guard', Math.sin(g * 9) * 0.1)
+        const right = this.bullyRig.arms[1]
+        if (g < 1.4) this.armPose(1, 'guard', Math.sin(g * 9 + 1) * 0.1)
+        else if (now < b.tImpact - 0.15) {
+          // moulinet
+          right.top.rotation.set(-(g - 1.4) * 16, 0, 0.3)
+          right.mid.rotation.set(0, 0, 0)
+        } else if (now < b.tImpact + 0.9) {
+          // uppercut, et le poing reste en l'air
+          const k = clamp01((now - (b.tImpact - 0.15)) / 0.15)
+          right.top.rotation.set(0.7 - 3.4 * k, 0, 0.12)
+          right.mid.rotation.set(-0.25, 0, 0)
+        } else this.armPose(1, 'chevron')
+        if (now >= b.tImpact + 0.9) this.armPose(0, 'chevron')
+      } else {
+        this.armPose(0, 'chevron', walking ? -Math.sin(phase) * 0.3 : 0)
+        this.armPose(1, 'chevron', walking ? Math.sin(phase) * 0.3 : 0)
+      }
+
+      // le loup le regarde venir, et tremble
+      if (now < b.tImpact) {
+        if (e >= 3.6) {
+          wolf.yawTarget = Math.atan2(r.root.position.x - wolf.mover.pos.x, r.root.position.z - wolf.mover.pos.z)
+          wr.position.x += Math.sin(now * 55) * 0.02
+        }
+        wolf.lastInput = now
+      }
+    }
+
+    // ── le vol du loup, comme un légionnaire dans Astérix ──
+    if (now >= b.tImpact && !b.swapped) {
+      once('bonk', () => {
+        sfx?.bonk()
+        sfx?.whistle(1.35)
+        this.shakeT0 = now
+        this.shakeAmp = 0.2
+        this.sky.fadeTo(ambienceOf(b.next.level))
+        for (let i = 0; i < 10; i++) {
+          const v = new THREE.Vector3(rnd(-1, 1), rnd(0.3, 1.2), rnd(-1, 1)).multiplyScalar(rnd(2, 3.5))
+          this.spawn(this.confetti, b.launch, v, rnd(0.8, 1.2), 1)
+        }
+      })
+      const f = now - b.tImpact
+      // « BAFF ! » au point d'impact
+      const bk = f / 0.8
+      this.baff.visible = bk < 1
+      if (this.baff.visible) {
+        this.baff.position.copy(b.launch).add(new THREE.Vector3(0, 1.3, 0))
+        const pop = bk < 0.2 ? bk / 0.2 : 1
+        this.baff.scale.set(2.6 * pop, 1.3 * pop, 1)
+        this.baff.material.rotation = -0.15 + Math.sin(bk * 20) * 0.04 * (1 - bk)
+        this.baff.material.opacity = bk > 0.7 ? (1 - bk) / 0.3 : 1
+      }
+      const p = b.launch.clone().addScaledVector(b.dir, 5 * f)
+      p.y += 17 * f - 3 * f * f
+      wr.position.copy(p)
+      wr.rotation.set(f * 13, wolf.yaw + f * 9, f * 7)
+      wr.scale.setScalar(Math.max(0.05, 1 - 0.55 * (f / 1.7)))
+      // tout là-haut, il disparaît dans un éclat d'étoile
+      const tw = (f - 1.3) / 0.4
+      this.twinkle.visible = tw > 0 && tw < 1
+      if (this.twinkle.visible) {
+        wr.scale.setScalar(0.001)
+        this.twinkle.position.copy(b.launch.clone().addScaledVector(b.dir, 5 * 1.3)).setY(b.launch.y + 17 * 1.3 - 3 * 1.69)
+        this.twinkle.scale.setScalar(Math.sin(tw * Math.PI) * 1.6)
+        this.twinkle.material.rotation = tw * 3
+      }
+      // la caméra lève les yeux vers le ciel
+      const from = new THREE.Vector3()
+      const fromT = new THREE.Vector3()
+      const to = new THREE.Vector3()
+      const toT = new THREE.Vector3()
+      this.framing(this.stage, from, fromT)
+      this.skyLook(this.stage, to, toT)
+      const c = easeInOut(clamp01((f - 0.3) / 1.3))
+      this.camBase.lerpVectors(from, to, c)
+      this.camTarget.lerpVectors(fromT, toT, c)
+      this.sky.progress(clamp01(f / 3.6))
+      if (now >= b.tSwap) {
+        this.twinkle.visible = false
+        this.baff.visible = false
+        b.start = this.jumpToStage(b.next, now, 1.7)
+        r.root.visible = false
+        b.swapped = true
+        sfx?.fall(1.25)
+      }
+      return
+    }
+
+    // ── il retombe au niveau secret ──
+    if (b.swapped) {
+      const g = now - b.tSwap
+      this.sky.progress(clamp01((g + 1.7) / 3.6))
+      const from = new THREE.Vector3()
+      const fromT = new THREE.Vector3()
+      const to = new THREE.Vector3()
+      const toT = new THREE.Vector3()
+      this.skyLook(this.stage, from, fromT)
+      this.framing(this.stage, to, toT)
+      const c = easeInOut(clamp01(g / 1.3))
+      this.camBase.lerpVectors(from, to, c)
+      this.camTarget.lerpVectors(fromT, toT, c)
+      if (g < 1.3) {
+        const k = g / 1.3
+        wr.position.set(b.start.x, b.start.y + 14 * (1 - k * k), b.start.z)
+        wr.rotation.set((1 - k) * 9, wolf.yaw + (1 - k) * 6, 0)
+        wr.scale.setScalar(1)
+      } else {
+        once('land', () => {
+          sfx?.bump()
+          sfx?.stomp()
+          wolf.moveT0 = now
+          wolf.lastInput = now
+          this.dizzyT0 = now
+          this.shakeT0 = now
+          this.shakeAmp = 0.12
+          for (let i = 0; i < 12; i++) {
+            const v = new THREE.Vector3(rnd(-1, 1), rnd(0.2, 0.6), rnd(-1, 1)).multiplyScalar(rnd(1.5, 3))
+            this.spawn(this.puffs, b.start.clone().setY(b.start.y + 0.1), v, rnd(0.4, 0.7), rnd(0.5, 1))
+          }
+        })
+      }
+      if (now >= b.tEnd) this.bully = null
+    }
+  }
+
+  /** la colère : des jets de vapeur par les deux oreilles */
+  private steam() {
+    this.bullyRig.ears.forEach((ear) => {
+      const at = new THREE.Vector3()
+      ear.getWorldPosition(at)
+      for (let i = 0; i < 4; i++) {
+        const v = new THREE.Vector3(rnd(-0.6, 0.6), rnd(2, 3.2), rnd(-0.6, 0.6))
+        this.spawn(this.puffs, at, v, rnd(0.45, 0.7), rnd(0.5, 0.9))
+      }
+    })
+  }
+
+  /** des étoiles tournent autour de la tête du loup sonné */
+  private updateDizzy(now: number) {
+    const k = (now - this.dizzyT0) / 1.8
+    this.dizzy.visible = k >= 0 && k < 1
+    if (!this.dizzy.visible) return
+    const head = this.wolf.rig.root.position
+    this.dizzy.position.set(head.x, head.y + 0.95, head.z)
+    this.dizzy.children.forEach((star, i) => {
+      const a = now * 6 + (i * Math.PI * 2) / 3
+      star.position.set(Math.cos(a) * 0.32, Math.sin(a * 2) * 0.05, Math.sin(a) * 0.32)
+    })
   }
 
   private buildStage(level: number, origin: THREE.Vector3, entryX?: number): Stage {
@@ -718,10 +1313,14 @@ export class SheepScene {
         bleatT0: -10,
         bleatLen: 0.5,
         bleatAt: now + rnd(2, 12),
+        asleep: false,
+        zs: [],
       }
       actor.mover.place(this.cell(s))
       sheep[s.id] = actor
     })
+    // les dormeurs du niveau s'endorment dès leur arrivée
+    sleepersOf(state.level).forEach((id) => sheep[id] && this.sleep(sheep[id]))
     return sheep
   }
 
@@ -729,7 +1328,63 @@ export class SheepScene {
     list.forEach((a) => {
       a.rig.root.removeFromParent()
       a.rig.wool.dispose()
+      a.zs.forEach((z) => z.material.dispose())
     })
+  }
+
+  // ── les dormeurs ─────────────────────────────────
+
+  /** ces moutons dorment (les autres non) */
+  setSleepers(ids: number[]) {
+    this.sheep.forEach((a) => {
+      if (ids.includes(a.id)) this.sleep(a)
+      else this.wake(a.id, false)
+    })
+  }
+
+  private sleep(a: SheepActor) {
+    if (a.asleep) return
+    a.asleep = true
+    a.zs = [0, 1].map(() => {
+      const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.zTexture, transparent: true, depthWrite: false, opacity: 0 }))
+      a.rig.root.add(z)
+      return z
+    })
+  }
+
+  /** cogné, il se réveille en sursaut */
+  wake(id: number, loud = true) {
+    const a = this.sheep[id]
+    if (!a || !a.asleep) return
+    a.asleep = false
+    a.zs.forEach((z) => {
+      z.removeFromParent()
+      z.material.dispose()
+    })
+    a.zs = []
+    if (!loud) return
+    const now = this.now
+    a.reactT0 = now
+    a.hopT0 = now
+    this.bleat(a, { pitch: 1.5, length: 0.35 })
+  }
+
+  /** un « Z » dessiné, pour les bulles des dormeurs */
+  private makeZ() {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 64
+    const ctx = canvas.getContext('2d')!
+    ctx.font = 'bold 50px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineWidth = 7
+    ctx.strokeStyle = '#21102c'
+    ctx.strokeText('Z', 32, 34)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText('Z', 32, 34)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    return texture
   }
 
   private buildParticles() {
@@ -822,7 +1477,7 @@ export class SheepScene {
     // un peu sous le centre, pour laisser le haut de l'écran aux compteurs
     this.camera.setViewOffset(w, h, 0, -0.07 * h, w, h)
     this.camera.updateProjectionMatrix()
-    if (!this.slide && !this.abduction) {
+    if (!this.slide && !this.abduction && !this.bully) {
       this.framing(this.stage, this.camBase, this.camTarget)
       this.camera.position.copy(this.camBase)
       this.camera.lookAt(this.camTarget)
@@ -875,10 +1530,12 @@ export class SheepScene {
         const crate = this.stage.crates.get(`${outcome.at.x},${outcome.at.y}`)
         if (crate) this.wobbles.push({ obj: crate, t0: now })
       } else if (outcome.sheep !== undefined) {
-        // le mouton coincé proteste
+        // le mouton coincé proteste (un dormeur, lui, se réveille : voir wake)
         const s = this.sheep[outcome.sheep]
-        s.reactT0 = now
-        this.bleat(s, { pitch: 1.25, length: 0.3, delay: 0.05 })
+        if (!s.asleep) {
+          s.reactT0 = now
+          this.bleat(s, { pitch: 1.25, length: 0.3, delay: 0.05 })
+        }
       }
       return
     }
@@ -1052,21 +1709,13 @@ export class SheepScene {
     this.arrow.scale.setScalar(1.6)
   }
 
-  /** ce qu'il y a de cliquable sous le pointeur : un objet du passage secret, un animal, ou la mare */
-  private pickAt(e: PointerEvent): { spot: Hotspot } | { critter: Critter } | { lake: true } | null {
+  /** ce qu'il y a de cliquable sous le pointeur : un objet du passage secret, ou un animal */
+  private pickAt(e: PointerEvent): { spot: Hotspot } | { critter: Critter } | null {
     const rect = this.renderer.domElement.getBoundingClientRect()
     this.ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1)
     this.raycaster.setFromCamera(this.ndc, this.camera)
     let best = Infinity
-    let found: { spot: Hotspot } | { critter: Critter } | { lake: true } | null = null
-    const lake = this.opts.onLake && this.stage.farm.lake
-    if (lake) {
-      const hit = this.raycaster.intersectObject(lake, true)[0]
-      if (hit) {
-        best = hit.distance
-        found = { lake: true }
-      }
-    }
+    let found: { spot: Hotspot } | { critter: Critter } | null = null
     this.pickable.forEach((name) => {
       const obj = this.spot(name)
       const hit = obj && this.raycaster.intersectObject(obj, true)[0]
@@ -1086,24 +1735,20 @@ export class SheepScene {
   }
 
   private onPointerMove = (e: PointerEvent) => {
-    if (e.pointerType !== 'mouse' || this.slide || this.abduction) return
+    if (e.pointerType !== 'mouse' || this.slide || this.abduction || this.bully) return
     // le curseur « main » sur les animaux, et sur le passage secret seulement une fois révélé
     const hit = this.pickAt(e)
-    const show = !!hit && ('critter' in hit || 'lake' in hit || this.guided)
+    const show = !!hit && ('critter' in hit || this.guided)
     this.renderer.domElement.style.cursor = show ? 'pointer' : ''
   }
 
   private onPointerDown = (e: PointerEvent) => {
-    if (this.slide || this.abduction) return
+    if (this.slide || this.abduction || this.bully) return
     const hit = this.pickAt(e)
     if (!hit) return
     if ('critter' in hit) {
       hit.critter.poke(this.now)
       this.opts.sound()?.moo(hit.critter.voice)
-      return
-    }
-    if ('lake' in hit) {
-      this.opts.onLake?.()
       return
     }
     const obj = this.spot(hit.spot)
@@ -1135,6 +1780,8 @@ export class SheepScene {
     if (this.slide) this.previous?.farm.update(now)
     this.updateWolf(now, dt)
     this.updateAbduction(now)
+    this.updateBully(now)
+    this.updateDizzy(now)
     this.sheep.forEach((s) => this.updateSheep(s, now, dt))
     if (this.spinHint.visible) {
       // la flèche circulaire tourne dans le sens des aiguilles d'une montre, le carré respire
@@ -1296,6 +1943,25 @@ export class SheepScene {
       r.root.scale.setScalar(Math.max(0.01, s))
       y += Math.max(0, 1 - sp * 2.2) * 2
       if (sp >= 1) a.mode = 'idle'
+    }
+
+    // il dort : tête basse, yeux fermés, grosse respiration lente, des « Z » qui s'envolent
+    if (a.asleep && a.mode !== 'inflate') {
+      const br = Math.sin(now * 1.3 + a.phase)
+      r.root.position.set(pos.x, y, pos.z)
+      r.root.rotation.y = a.yaw
+      r.body.scale.set(1 - br * 0.02, 1 + br * 0.05, 1)
+      r.body.rotation.z = 0
+      r.head.rotation.set(0.45, 0, 0)
+      r.eyes.forEach((e) => e.scale.set(1, 0.1, 1))
+      r.mouth.scale.set(1, 0.18, 1)
+      a.zs.forEach((z, k) => {
+        const t = (now * 0.45 + k * 0.5 + a.phase) % 1
+        z.position.set(0.18 + t * 0.25, 0.75 + t * 0.7, 0.2)
+        z.scale.setScalar(0.12 + t * 0.18)
+        z.material.opacity = Math.sin(Math.PI * t)
+      })
+      return
     }
 
     // respiration

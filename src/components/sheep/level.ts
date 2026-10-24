@@ -34,7 +34,7 @@ export const LEVELS: string[][] = [
     '#.S#.........S',
     'S.##..#####...',
   ],
-  // le niveau secret : on n'y arrive qu'en cliquant sur la mare du premier niveau (en local)
+  // le niveau secret : on y est projeté par le gros mouton de la crypte (voir SLEEPERS)
   [
     'S..##S...S...S',
     '.#S#.#.#S#.##.',
@@ -50,6 +50,30 @@ export const LEVELS: string[][] = [
 
 /** l'indice du niveau secret */
 export const SECRET_LEVEL = 3
+
+/**
+ * Le passage vers le niveau secret, au niveau de nuit : cinq moutons y dorment, coincés contre
+ * le bord ou les caisses (on ne peut que les cogner). Réveillés tous les cinq, dans n'importe
+ * quel ordre, ils font sortir de la crypte un gros mouton furieux, qui envoie le loup valdinguer
+ * jusqu'au niveau secret.
+ */
+export const SLEEPERS: Record<number, Cell[]> = {
+  2: [
+    { x: 0, y: 4 },
+    { x: 2, y: 5 },
+    { x: 0, y: 6 },
+    { x: 2, y: 7 },
+    { x: 0, y: 8 },
+  ],
+}
+
+/** les numéros des moutons dormeurs d'un niveau (au départ du niveau) */
+export function sleepersOf(level: number) {
+  const cells = SLEEPERS[level] ?? []
+  return initialState(level)
+    .sheep.filter((s) => cells.some((c) => c.x === s.x && c.y === s.y))
+    .map((s) => s.id)
+}
 
 /**
  * Le secret de chaque niveau pour passer au suivant :

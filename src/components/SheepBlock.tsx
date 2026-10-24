@@ -11,7 +11,7 @@ import {
   faVolumeHigh,
   faVolumeXmark,
 } from '@fortawesome/free-solid-svg-icons'
-import { Dir, GameState, SECRETS, SECRET_LEVEL, UFO_LEVEL, initialState, isLastLevel, isSpin, step } from './sheep/level'
+import { Dir, GameState, SECRETS, SECRET_LEVEL, UFO_LEVEL, initialState, isLastLevel, isSpin, sleepersOf, step } from './sheep/level'
 import type { FarmSfx } from './sheep/sfx'
 import type { Hotspot, SecretStage, SheepScene } from './sheep/scene'
 import { dropFocus, takeFocus } from './useScreenFocus'
@@ -56,9 +56,6 @@ const ABDUCT_MS = 5800
 /** directions gardées en mémoire pour reconnaître les tours sur soi-même */
 const SPIN_MEMORY = 40
 
-/** le site tourne sur la machine du développeur (le niveau secret n'existe que là) */
-const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
-
 /**
  * - menu : l'écran d'accueil du jeu, sur la ferme floutée. La page défile normalement.
  * - playing : la partie. Le clavier et la page sont au jeu ; Échap ouvre la pause.
@@ -100,6 +97,10 @@ function SheepBlock() {
   const windowHits = useRef(0)
   /** les dernières directions jouées (les tours sur soi-même appellent l'OVNI) */
   const spins = useRef<Dir[]>([])
+  /** les dormeurs déjà réveillés (niveau de nuit) */
+  const woken = useRef(new Set<number>())
+  /** un des dormeurs a disparu : le gros mouton ne viendra plus (jusqu'à ce qu'on recommence le niveau) */
+  const brokenEgg = useRef(false)
   const history = useRef<GameState[]>([])
   const timers = useRef<number[]>([])
   /** le bloc remplit l'écran : on est dessus */
@@ -160,6 +161,8 @@ function SheepBlock() {
     clearTimers()
     history.current = []
     spins.current = []
+    woken.current.clear()
+    brokenEgg.current = false
     const fresh = initialState(level)
     commit(fresh)
     const scene = sceneRef.current
@@ -171,6 +174,8 @@ function SheepBlock() {
         scene.setSecret(null)
         scene.showSpinHint(false)
         scene.restore(fresh)
+        // les dormeurs se rendorment
+        scene.setSleepers(sleepersOf(level))
       }
     }
     hideSecret()
@@ -206,6 +211,33 @@ function SheepBlock() {
         commit(state)
       }
       sceneRef.current?.play(state, outcome)
+
+      // un dormeur cogné se réveille ; les cinq réveillés, le gros mouton de la crypte arrive.
+      // Mais qu'un seul des cinq disparaisse, et c'est fini pour cette partie du niveau (même
+      // en revenant en arrière) : seul « Recommencer » rouvre le secret
+      const sleepers = sleepersOf(state.level)
+      if (sleepers.some((id) => !state.sheep.some((s) => s.id === id))) brokenEgg.current = true
+      const bumped = outcome.kind === 'blocked' ? outcome.sheep : outcome.kind === 'push' ? outcome.sheep : undefined
+      if (bumped !== undefined && sleepers.includes(bumped) && !woken.current.has(bumped)) {
+        woken.current.add(bumped)
+        sceneRef.current?.wake(bumped)
+        if (woken.current.size === sleepers.length && !brokenEgg.current && sceneRef.current) {
+          woken.current.clear()
+          clearTimers()
+          const next = initialState(SECRET_LEVEL)
+          history.current = []
+          shownLevel.current = next.level
+          setPhase('travel')
+          const seconds = sceneRef.current.charge(next)
+          // le compteur ne dévoile le niveau secret qu'à l'atterrissage
+          later(seconds * 1000 + 100, () => {
+            commit(next)
+            hideSecret()
+            setPhase('playing')
+          })
+          return
+        }
+      }
 
       // cinq tours sur soi-même (droite, bas, gauche, haut…), même contre un mur : l'OVNI arrive
       spins.current = [...spins.current.slice(-SPIN_MEMORY), dir]
@@ -306,17 +338,6 @@ function SheepBlock() {
     [sound, showSecret]
   )
   const pickRef = useRef(pick)
-
-  /** plouf dans la mare du premier niveau : direction le niveau secret (en local seulement) */
-  const dive = useCallback(() => {
-    const p = phaseRef.current
-    if ((p !== 'playing' && p !== 'secret') || gameRef.current.level !== 0) return
-    sound()?.splash()
-    restart(SECRET_LEVEL)
-    setPhase('playing')
-  }, [sound, restart])
-  const diveRef = useRef(dive)
-  diveRef.current = dive
   pickRef.current = pick
 
   const undo = useCallback(() => {
@@ -378,8 +399,6 @@ function SheepBlock() {
             scene = new Scene(stage, gameRef.current, {
               sound: () => sfxRef.current,
               onPick: (spot) => pickRef.current(spot),
-              // le niveau secret n'est accessible qu'en local, pas sur le site en ligne
-              onLake: LOCAL ? () => diveRef.current() : undefined,
             })
             shownLevel.current = gameRef.current.level
             scene.setSecret(secretRef.current, guided.current)

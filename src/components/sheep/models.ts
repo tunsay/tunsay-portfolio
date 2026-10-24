@@ -108,6 +108,96 @@ export function buildSheep(kit: ToonKit): SheepRig {
   return { root, hop, body, head, eyes, ears, legs, mouth, wool }
 }
 
+// ── le gros mouton bagarreur ───────────────────────
+
+export interface Limb {
+  /** l'articulation du haut (épaule, hanche) et celle du milieu (coude, genou) */
+  top: THREE.Group
+  mid: THREE.Group
+}
+
+export interface BruteRig {
+  root: THREE.Group
+  /** le bassin : il monte et descend à chaque pas, se penche */
+  body: THREE.Group
+  /** le poitrail (il le gonfle de colère) */
+  chest: THREE.Group
+  head: THREE.Group
+  eyes: THREE.Group[]
+  ears: THREE.Group[]
+  /** bras gauche puis droit, jambes gauche puis droite */
+  arms: Limb[]
+  legs: Limb[]
+}
+
+/**
+ * Le gros mouton furieux de la crypte, debout sur ses pattes arrière comme un bagarreur :
+ * gros poitrail de laine, sourcils froncés, bras en chevrons (coudes en dehors, poings vers
+ * les hanches). Tourné vers +z ; les membres pendent le long de -y, on les plie par rotation.
+ */
+export function buildBrute(kit: ToonKit): BruteRig {
+  const root = new THREE.Group()
+  const body = at(new THREE.Group(), 0, 0.7, 0)
+  root.add(body)
+  const wool = '#fbf7ee'
+
+  const chest = at(new THREE.Group(), 0, 0.45, 0)
+  body.add(chest)
+  chest.add(at(kit.mesh(kit.sphere(0.42, 24), wool, 0.024), 0, 0, 0, [1.05, 1.2, 0.85]))
+  ;[
+    [0.3, 0.25, 0.18],
+    [-0.3, 0.25, 0.18],
+    [0.36, -0.1, 0.1],
+    [-0.36, -0.1, 0.1],
+    [0.2, -0.38, 0.15],
+    [-0.2, -0.38, 0.15],
+    [0, 0.42, 0],
+    [0, 0.1, 0.32],
+    [0, -0.2, 0.3],
+  ].forEach(([x, y, z]) => chest.add(at(kit.mesh(kit.sphere(0.17, 14), wool, 0.018), x, y, z)))
+
+  const head = at(new THREE.Group(), 0, 0.62, 0.06)
+  chest.add(head)
+  head.add(at(kit.mesh(kit.sphere(0.21, 18), FACE, 0.02), 0, 0, 0.04, [1, 1.1, 0.95]))
+  head.add(at(kit.mesh(kit.sphere(0.12, 14), '#5a3f6e', 0.014), 0, -0.1, 0.17, [1.2, 0.8, 0.8]))
+  ;[-1, 1].forEach((s) => head.add(at(kit.mesh(kit.sphere(0.022, 8), '#120818', 0), s * 0.05, -0.08, 0.27)))
+  const eyes = [eye(kit, -0.08, 0.05, 0.17, 0.06), eye(kit, 0.08, 0.05, 0.17, 0.06)]
+  eyes.forEach((e) => head.add(e))
+  ;[-1, 1].forEach((s) => {
+    const brow = at(kit.mesh(kit.box(0.14, 0.035, 0.035, 0.012), '#120818', 0), s * 0.08, 0.13, 0.21)
+    brow.rotation.z = s * 0.5
+    head.add(brow)
+  })
+  ;[
+    [0, 0.2, -0.02, 0.1],
+    [-0.09, 0.17, -0.04, 0.08],
+    [0.09, 0.17, -0.04, 0.08],
+  ].forEach(([x, y, z, r]) => head.add(at(kit.mesh(kit.sphere(r, 12), wool, 0.014), x, y, z)))
+  const ears = [-1, 1].map((s) => {
+    const ear = at(new THREE.Group(), s * 0.2, 0.05, 0)
+    ear.rotation.z = s * -0.6
+    ear.add(at(kit.mesh(kit.sphere(0.08, 12), FACE, 0.014), s * 0.07, 0, 0, [1.7, 0.6, 0.9]))
+    head.add(ear)
+    return ear
+  })
+
+  /** un membre : segment haut, articulation, segment bas, et au bout un sabot */
+  const limb = (parent: THREE.Object3D, x: number, y: number, upper: number, lower: number, r: number, color: string): Limb => {
+    const top = at(new THREE.Group(), x, y, 0)
+    top.add(at(kit.mesh(kit.cylinder(r, r * 0.9, upper, 10), color, 0.016), 0, -upper / 2, 0))
+    const mid = at(new THREE.Group(), 0, -upper, 0)
+    mid.add(at(kit.mesh(kit.cylinder(r * 0.9, r * 0.85, lower, 10), FACE, 0.014), 0, -lower / 2, 0))
+    mid.add(at(kit.mesh(kit.sphere(r * 1.25, 10), '#1d1424', 0.012), 0, -lower, 0.02, [1, 0.8, 1.15]))
+    top.add(mid)
+    parent.add(top)
+    return { top, mid }
+  }
+  const arms = [-1, 1].map((s) => limb(chest, s * 0.44, 0.22, 0.3, 0.28, 0.08, wool))
+  const legs = [-1, 1].map((s) => limb(body, s * 0.17, 0, 0.3, 0.3, 0.09, wool))
+
+  return { root, body, chest, head, eyes, ears, arms, legs }
+}
+
 // ── l'OVNI ─────────────────────────────────────────
 
 export interface UfoRig {
