@@ -19,9 +19,11 @@ interface Palette {
   disc: [string, [number, number, number], number]
   cloud: string
   hill: number
+  /** étoiles (0 : invisibles, 1 : pleines) */
+  stars: number
 }
 
-export type Ambience = 'day' | 'dusk'
+export type Ambience = 'day' | 'dusk' | 'night'
 
 const PALETTES: Record<Ambience, Palette> = {
   day: {
@@ -33,6 +35,7 @@ const PALETTES: Record<Ambience, Palette> = {
     disc: ['#ffe23f', [-16, 16, -34], 2.2],
     cloud: '#ffffff',
     hill: 1,
+    stars: 0,
   },
   dusk: {
     sky: ['#2b1d6b', '#d1497e', '#ffb35c'],
@@ -43,6 +46,19 @@ const PALETTES: Record<Ambience, Palette> = {
     disc: ['#ff6a3d', [-22, 4.5, -40], 3.4],
     cloud: '#ffb3cf',
     hill: 0.72,
+    stars: 0.15,
+  },
+  // nuit de cimetière : bleu profond, lune pâle, étoiles ; les lampes du niveau font le reste
+  night: {
+    sky: ['#03051a', '#0f1446', '#2a2c6b'],
+    fog: '#141a44',
+    hemi: ['#6170c4', '#0b0c26', 0.75],
+    sun: ['#a9bcff', 1.0],
+    sunFrom: [6, 12, 3],
+    disc: ['#f6f2cf', [15, 17, -36], 2.4],
+    cloud: '#3d4378',
+    hill: 0.32,
+    stars: 1,
   },
 }
 
@@ -56,6 +72,7 @@ export class Sky {
   private disc: THREE.Mesh
   private halo: THREE.Mesh
   private cloudMat: THREE.MeshToonMaterial
+  private starMat!: THREE.PointsMaterial
   private hillMats: THREE.MeshToonMaterial[] = []
   private hillBase: THREE.Color[] = []
   private clouds: { cloud: THREE.Group; x0: number; speed: number }[] = []
@@ -120,6 +137,18 @@ export class Sky {
       this.track(new THREE.MeshBasicMaterial({ color: '#fff6a8', transparent: true, opacity: 0.45, fog: false }))
     )
     this.far.add(this.disc, this.halo)
+    // étoiles : une demi-sphère de points, qui n'apparaissent qu'à la tombée de la nuit
+    const stars: number[] = []
+    for (let i = 0; i < 420; i++) {
+      const a = Math.random() * Math.PI * 2
+      const h = 0.12 + Math.random() * 0.88
+      const r = 70
+      stars.push(Math.cos(a) * r * Math.sqrt(1 - h * h), h * r * 0.6, Math.sin(a) * r * Math.sqrt(1 - h * h) - 20)
+    }
+    const starGeo = this.track(new THREE.BufferGeometry())
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(stars, 3))
+    this.starMat = this.track(new THREE.PointsMaterial({ color: '#fffbe0', size: 0.35, transparent: true, opacity: 0, fog: false, depthWrite: false }))
+    this.far.add(new THREE.Points(starGeo, this.starMat))
     this.cloudMat = this.track(kit.mat('#ffffff', true))
     ;[
       [-14, 9, -20, 1.4],
@@ -200,6 +229,8 @@ export class Sky {
     this.halo.position.copy(this.disc.position).add(new THREE.Vector3(0, 0, -0.6))
     this.halo.scale.copy(this.disc.scale)
     this.cloudMat.color.copy(this.lerp(a.cloud, b.cloud, t))
+    this.starMat.opacity = a.stars + (b.stars - a.stars) * t
+    this.starMat.visible = this.starMat.opacity > 0.01
     const hill = a.hill + (b.hill - a.hill) * t
     this.hillMats.forEach((m, i) => m.color.copy(this.hillBase[i]).multiplyScalar(hill))
     this.sunFrom.set(...a.sunFrom).lerp(new THREE.Vector3(...b.sunFrom), t)

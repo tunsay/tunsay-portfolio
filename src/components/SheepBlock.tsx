@@ -11,7 +11,7 @@ import {
   faVolumeHigh,
   faVolumeXmark,
 } from '@fortawesome/free-solid-svg-icons'
-import { Dir, GameState, initialState, isLastLevel, step } from './sheep/level'
+import { Dir, GameState, SECRETS, UFO_LEVEL, initialState, isLastLevel, isSpin, step } from './sheep/level'
 import type { FarmSfx } from './sheep/sfx'
 import type { Hotspot, SecretStage, SheepScene } from './sheep/scene'
 import { dropFocus, takeFocus } from './useScreenFocus'
@@ -51,6 +51,10 @@ const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'Space'])
 const SECRET_AFTER = 2400
 /** bout du chemin : l'écran défile vers le niveau suivant, le loup y entre, la barrière se ferme */
 const TRAVEL_MS = 2200
+/** l'OVNI : il descend, emporte le loup vers les étoiles et le dépose au niveau suivant */
+const ABDUCT_MS = 5800
+/** directions gardées en mémoire pour reconnaître les tours sur soi-même */
+const SPIN_MEMORY = 40
 
 /**
  * - menu : l'écran d'accueil du jeu, sur la ferme floutée. La page défile normalement.
@@ -91,6 +95,8 @@ function SheepBlock() {
   /** la bergerie est vide : flèches, curseur et sons de validation */
   const guided = useRef(false)
   const windowHits = useRef(0)
+  /** les dernières directions jouées (les tours sur soi-même appellent l'OVNI) */
+  const spins = useRef<Dir[]>([])
   const history = useRef<GameState[]>([])
   const timers = useRef<number[]>([])
   /** le bloc remplit l'écran : on est dessus */
@@ -150,6 +156,7 @@ function SheepBlock() {
   const restart = useCallback((level = gameRef.current.level) => {
     clearTimers()
     history.current = []
+    spins.current = []
     const fresh = initialState(level)
     commit(fresh)
     const scene = sceneRef.current
@@ -159,6 +166,7 @@ function SheepBlock() {
         scene.loadLevel(fresh)
       } else {
         scene.setSecret(null)
+        scene.showSpinHint(false)
         scene.restore(fresh)
       }
     }
@@ -196,6 +204,24 @@ function SheepBlock() {
       }
       sceneRef.current?.play(state, outcome)
 
+      // cinq tours sur soi-même (droite, bas, gauche, haut…), même contre un mur : l'OVNI arrive
+      spins.current = [...spins.current.slice(-SPIN_MEMORY), dir]
+      if (state.level < UFO_LEVEL && isSpin(spins.current)) {
+        spins.current = []
+        clearTimers()
+        const next = initialState(UFO_LEVEL)
+        history.current = []
+        commit(next)
+        shownLevel.current = next.level
+        setPhase('travel')
+        sceneRef.current?.abduct(next)
+        later(ABDUCT_MS, () => {
+          hideSecret()
+          setPhase('playing')
+        })
+        return
+      }
+
       if (outcome.kind === 'exit') {
         // au bout du chemin : l'écran défile vers le niveau suivant, le loup va à son point de départ
         clearTimers()
@@ -217,11 +243,13 @@ function SheepBlock() {
         if (isLastLevel(state.level)) {
           setPhase('won')
         } else {
-          // la combinaison se révèle là où on en est (flèche, curseur), après la fête
+          // le secret se révèle, après la fête : la combinaison de la grange (là où on en est,
+          // flèche et curseur), ou le carré rouge où tourner pour appeler l'OVNI
           setPhase('secret')
           later(SECRET_AFTER, () => {
             guided.current = true
-            showSecret(secretRef.current ?? 'window')
+            if (SECRETS[state.level] === 'ufo') sceneRef.current?.showSpinHint(true)
+            else showSecret(secretRef.current ?? 'window')
           })
         }
       }
@@ -281,6 +309,7 @@ function SheepBlock() {
     if (phaseRef.current !== 'playing') return
     const previous = history.current.pop()
     if (!previous) return
+    spins.current = []
     sound()?.undo()
     // la barrière reste comme elle est : l'ouvrir n'est pas un pas
     const back = { ...previous, exitOpen: gameRef.current.exitOpen }
@@ -544,9 +573,11 @@ function SheepBlock() {
 
       {phase === 'secret' && (
         <p className="sheep__keys sheep__secret" role="status">
-          {game.exitOpen
-            ? 'Le passage est ouvert : prends le chemin derrière la barrière.'
-            : 'Bergerie vide ! Un passage se cache… suis la flèche rouge.'}
+          {SECRETS[game.level] === 'ufo'
+            ? 'Bergerie vide ! Va dans le carré rouge et tourne dans le sens des aiguilles d’une montre… jusqu’à ce qu’il se passe quelque chose.'
+            : game.exitOpen
+              ? 'Le passage est ouvert : prends le chemin derrière la barrière.'
+              : 'Bergerie vide ! Un passage se cache… suis la flèche rouge.'}
         </p>
       )}
 

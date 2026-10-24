@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { Cell, Dir, EXIT_X, GameState, Outcome, STEP, initialState, isLastLevel, isWall, levelSize } from './level'
+import { Cell, Dir, EXIT_X, GameState, Outcome, SECRETS, STEP, initialState, isWall, levelSize } from './level'
 import { ToonKit, at } from './toon'
-import { buildSheep, buildWolf, SheepRig, WolfRig } from './models'
+import { buildSheep, buildUfo, buildWolf, SheepRig, UfoRig, WolfRig } from './models'
+import { buildGraveyard } from './graveyard'
 import { buildFarm, Critter, Farm } from './decor'
 import { buildPasture } from './pasture'
 import { Ambience, Sky } from './sky'
@@ -49,7 +50,7 @@ const SLIDE = 1.5
 const WALK_STEP = 0.11
 
 /** l'ambiance de chaque niveau (le dernier sert pour les suivants) */
-const AMBIENCES: Ambience[] = ['day', 'dusk']
+const AMBIENCES: Ambience[] = ['day', 'dusk', 'night']
 const ambienceOf = (level: number) => AMBIENCES[Math.min(level, AMBIENCES.length - 1)]
 
 const ease = (p: number) => 1 - Math.pow(1 - p, 3)
@@ -203,6 +204,20 @@ export class SheepScene {
   private swings: Swing[] = []
   private wobbles: { obj: THREE.Object3D; t0: number }[] = []
   private arrow = new THREE.Group()
+  /** le carré rouge (2 × 2 cases, en haut à gauche) où tourner pour appeler l'OVNI, et sa flèche qui tourne */
+  private spinHint = new THREE.Group()
+  private spinTurn = new THREE.Group()
+  private ufo!: UfoRig
+  /** l'enlèvement par l'OVNI en cours : il emporte le loup et le dépose au niveau suivant */
+  private abduction: {
+    t0: number
+    from: Stage
+    next: GameState
+    pickup: THREE.Vector3
+    start: THREE.Vector3
+    swapped: boolean
+    cues: Set<string>
+  } | null = null
   private secret: SecretStage = null
   /** flèche, curseur et objets cliquables visibles (une fois la bergerie vide) */
   private guided = false
@@ -240,6 +255,9 @@ export class SheepScene {
     this.buildWolf()
     this.buildParticles()
     this.buildArrow()
+    this.buildSpinHint()
+    this.ufo = buildUfo(this.kit)
+    this.scene.add(this.ufo.root)
     this.loadLevel(state)
 
     const canvas = this.renderer.domElement
@@ -284,6 +302,9 @@ export class SheepScene {
     this.leaving = []
     this.stage = this.buildStage(state.level, new THREE.Vector3())
     this.setSecret(null)
+    this.showSpinHint(false)
+    this.abduction = null
+    this.ufo.root.visible = false
     this.sky.set(ambienceOf(state.level))
 
     this.dropSheep(this.sheep)
@@ -315,6 +336,7 @@ export class SheepScene {
     this.previous = from
     this.stage = this.buildStage(next.level, origin, next.wolf.x)
     this.setSecret(null, false)
+    this.showSpinHint(false)
 
     this.dropSheep(this.leaving)
     this.leaving = this.sheep
@@ -332,6 +354,147 @@ export class SheepScene {
     this.slide = { from: this.camBase.clone(), fromTarget: this.camTarget.clone(), t0: now }
     this.sky.fadeTo(ambienceOf(next.level))
     this.frame3d()
+  }
+
+  /**
+   * Cinq tours sur soi-même : un OVNI descend, aspire le loup dans son rayon et file dans le
+   * ciel ; la caméra le suit vers les étoiles, la nuit tombe, et au-dessus du niveau suivant
+   * l'OVNI redescend déposer le loup à son point de départ avant de repartir.
+   */
+  abduct(next: GameState) {
+    const now = this.now
+    this.setSecret(null, false)
+    this.showSpinHint(false)
+    this.slide = null
+    this.winAt = -1
+    const w = this.wolf
+    w.walk = []
+    this.abduction = { t0: now, from: this.stage, next, pickup: w.mover.to.clone(), start: new THREE.Vector3(), swapped: false, cues: new Set() }
+    this.ufo.root.visible = true
+    this.ufo.root.position.copy(w.mover.to).add(new THREE.Vector3(0, 14, 0))
+    this.opts.sound()?.ufo()
+    this.frame3d()
+  }
+
+  /** la caméra levée vers le ciel, au-dessus d'un écran (pendant le voyage en OVNI) */
+  private skyLook(stage: Stage, position: THREE.Vector3, target: THREE.Vector3) {
+    this.framing(stage, position, target)
+    position.y += 2
+    target.y += 10
+    target.z -= 6
+  }
+
+  private updateAbduction(now: number) {
+    const ab = this.abduction
+    if (!ab) return
+    const e = now - ab.t0
+    const u = this.ufo
+    const wolf = this.wolf.rig.root
+    const hover = 3.6
+    const once = (cue: string, fn: () => void) => {
+      if (!ab.cues.has(cue)) {
+        ab.cues.add(cue)
+        fn()
+      }
+    }
+    // la soucoupe tourne, tangue, et ses feux changent de couleur
+    u.saucer.rotation.y = now * 2.5
+    u.saucer.rotation.z = Math.sin(now * 3) * 0.08
+    u.alien.rotation.y = -now * 2.5 + Math.sin(now * 2) * 0.5
+    u.lights.forEach((l, i) => (l.material as THREE.MeshBasicMaterial).color.setHSL((now * 0.8 + i / 10) % 1, 1, 0.6))
+    const beam = (on: number) => {
+      u.beam.scale.set(1, hover - 0.1, 1)
+      ;(u.beam.material as THREE.MeshBasicMaterial).opacity = 0.42 * clamp01(on)
+    }
+    const camFrom = new THREE.Vector3()
+    const camFromTarget = new THREE.Vector3()
+    const camTo = new THREE.Vector3()
+    const camToTarget = new THREE.Vector3()
+
+    if (e >= 2) {
+      once('night', () => this.sky.fadeTo(ambienceOf(ab.next.level)))
+      this.sky.progress(clamp01((e - 2) / 2))
+    }
+
+    if (!ab.swapped) {
+      const p = ab.pickup
+      if (e < 1) {
+        // l'OVNI descend au-dessus du loup
+        u.root.position.set(p.x, p.y + 14 - (14 - hover) * ease(e), p.z)
+        beam(0)
+      } else if (e < 2) {
+        // le rayon : le loup s'élève en tournoyant et rapetisse
+        once('beam', () => this.opts.sound()?.beam(1))
+        const k = e - 1
+        u.root.position.set(p.x, p.y + hover, p.z)
+        beam(k * 5)
+        wolf.position.y = p.y + (hover - 0.5) * ease(k)
+        wolf.rotation.y += k * 0.6
+        wolf.scale.setScalar(Math.max(0.05, 1 - 0.7 * k))
+      } else {
+        // il file vers le ciel ; la caméra lève les yeux
+        const k = clamp01((e - 2) / 0.8)
+        beam(1 - k * 4)
+        wolf.scale.setScalar(0.001)
+        u.root.position.set(p.x + k * 4, p.y + hover + ease(k) * 14, p.z - k * 3)
+        this.framing(ab.from, camFrom, camFromTarget)
+        this.skyLook(ab.from, camTo, camToTarget)
+        this.camBase.lerpVectors(camFrom, camTo, easeInOut(k))
+        this.camTarget.lerpVectors(camFromTarget, camToTarget, easeInOut(k))
+        if (e >= 2.8) this.swapForAbduction(now)
+      }
+      return
+    }
+
+    // au-dessus du niveau suivant : la caméra redescend, l'OVNI aussi, puis dépose le loup
+    const s = ab.start
+    const f = e - 2.8
+    this.skyLook(this.stage, camFrom, camFromTarget)
+    this.framing(this.stage, camTo, camToTarget)
+    const c = easeInOut(clamp01(f / 1.3))
+    this.camBase.lerpVectors(camFrom, camTo, c)
+    this.camTarget.lerpVectors(camFromTarget, camToTarget, c)
+    if (f < 1.2) {
+      u.root.position.set(s.x, s.y + 14 - (14 - hover) * ease(f / 1.2), s.z)
+      beam(0)
+      wolf.scale.setScalar(0.001)
+    } else if (f < 2.1) {
+      once('drop', () => this.opts.sound()?.beam(0.9))
+      const k = (f - 1.2) / 0.9
+      u.root.position.set(s.x, s.y + hover, s.z)
+      beam(k * 5)
+      wolf.position.y = s.y + (hover - 0.5) * (1 - ease(k))
+      wolf.rotation.y += (1 - k) * 0.6
+      wolf.scale.setScalar(0.3 + 0.7 * ease(k))
+    } else if (f < 2.8) {
+      once('leave', () => this.opts.sound()?.ufo())
+      const k = (f - 2.1) / 0.7
+      beam(1 - k * 4)
+      u.root.position.set(s.x + k * 5, s.y + hover + ease(k) * 14, s.z - k * 4)
+    } else {
+      u.root.visible = false
+      beam(0)
+      this.abduction = null
+    }
+  }
+
+  /** l'OVNI a quitté l'écran : le niveau suivant se construit loin de là, le loup y attend d'être déposé */
+  private swapForAbduction(now: number) {
+    const ab = this.abduction!
+    const origin = ab.from.origin.clone().add(new THREE.Vector3(70, 0, -25))
+    this.disposeStage(this.previous)
+    this.previous = ab.from
+    this.previous.farm.dispose()
+    this.stage = this.buildStage(ab.next.level, origin)
+    this.dropSheep(this.leaving)
+    this.leaving = []
+    this.dropSheep(this.sheep)
+    this.sheep = this.buildSheep(ab.next, now + 2.6)
+    ab.start = this.cell(ab.next.wolf)
+    this.wolf.mover.place(ab.start)
+    this.wolf.yaw = this.wolf.yawTarget = 0
+    this.ufo.root.position.copy(ab.start).add(new THREE.Vector3(0, 14, 0))
+    ab.swapped = true
   }
 
   private buildStage(level: number, origin: THREE.Vector3, entryX?: number): Stage {
@@ -358,7 +521,9 @@ export class SheepScene {
     stage.farm =
       level === 0
         ? buildFarm(this.kit, stage.hw, stage.hd, pathX)
-        : buildPasture(this.kit, stage.hw, stage.hd, entryX === undefined ? 0 : entryX + 0.5 - stage.hw)
+        : level === 1
+          ? buildPasture(this.kit, stage.hw, stage.hd, entryX === undefined ? 0 : entryX + 0.5 - stage.hw)
+          : buildGraveyard(this.kit, stage.hw, stage.hd)
     group.add(stage.farm.group)
     return stage
   }
@@ -397,7 +562,8 @@ export class SheepScene {
         }
       }
     }
-    this.buildFence(stage, !isLastLevel(stage.level), entryX)
+    // la barrière du passage secret n'existe qu'au niveau de la grange
+    this.buildFence(stage, SECRETS[stage.level] === 'barn', entryX)
   }
 
   /**
@@ -585,6 +751,38 @@ export class SheepScene {
     }
   }
 
+  /**
+   * Le carré rouge de 2 × 2 cases et, au-dessus, une flèche circulaire qui tourne dans le sens
+   * des aiguilles d'une montre : « fais des tours ici ».
+   */
+  private buildSpinHint() {
+    const red = '#ff1f3d'
+    ;[
+      [0, -1, 2.1, 0.1],
+      [0, 1, 2.1, 0.1],
+      [-1, 0, 0.1, 2.1],
+      [1, 0, 0.1, 2.1],
+    ].forEach(([x, z, w, d]) => this.spinHint.add(at(this.kit.mesh(this.kit.box(w, 0.06, d, 0.02), red, 0.012), x, 0, z)))
+    // l'arc part de la droite, passe au fond, à gauche, devant ; sa pointe repart vers la droite :
+    // droite → bas → gauche → haut, vu de dessus
+    const arc = this.kit.mesh(new THREE.TorusGeometry(0.6, 0.06, 8, 40, Math.PI * 1.5), red, 0.015)
+    arc.rotation.x = -Math.PI / 2
+    const head = at(this.kit.mesh(this.kit.cone(0.16, 0.3, 12), red, 0.015), 0.6, 0, 0.12)
+    head.rotation.x = Math.PI / 2
+    this.spinTurn.position.y = 0.9
+    this.spinTurn.add(arc, head)
+    this.spinHint.add(this.spinTurn)
+    this.spinHint.visible = false
+    this.scene.add(this.spinHint)
+  }
+
+  /** montre (ou cache) le carré rouge de l'OVNI, en haut à gauche du plateau en cours */
+  showSpinHint(on: boolean) {
+    const s = this.stage
+    this.spinHint.position.set(1 - s.hw, BOARD_Y + 0.04, 1 - s.hd).add(s.origin)
+    this.spinHint.visible = on
+  }
+
   /** une grosse flèche rouge qui pointe vers le bas, pour guider le passage secret */
   private buildArrow() {
     const red = '#ff1f3d'
@@ -619,7 +817,7 @@ export class SheepScene {
     // un peu sous le centre, pour laisser le haut de l'écran aux compteurs
     this.camera.setViewOffset(w, h, 0, -0.07 * h, w, h)
     this.camera.updateProjectionMatrix()
-    if (!this.slide) {
+    if (!this.slide && !this.abduction) {
       this.framing(this.stage, this.camBase, this.camTarget)
       this.camera.position.copy(this.camBase)
       this.camera.lookAt(this.camTarget)
@@ -875,7 +1073,7 @@ export class SheepScene {
   }
 
   private onPointerMove = (e: PointerEvent) => {
-    if (e.pointerType !== 'mouse' || this.slide) return
+    if (e.pointerType !== 'mouse' || this.slide || this.abduction) return
     // le curseur « main » sur les animaux, et sur le passage secret seulement une fois révélé
     const hit = this.pickAt(e)
     const show = !!hit && ('critter' in hit || this.guided)
@@ -883,7 +1081,7 @@ export class SheepScene {
   }
 
   private onPointerDown = (e: PointerEvent) => {
-    if (this.slide) return
+    if (this.slide || this.abduction) return
     const hit = this.pickAt(e)
     if (!hit) return
     if ('critter' in hit) {
@@ -911,13 +1109,22 @@ export class SheepScene {
     // l'ambiance démarre dès que les bruitages existent (premier geste du visiteur), et
     // reprend en revenant sur le bloc (rien tant que le son est coupé hors du bloc)
     const sfx = this.opts.sound()
-    if (sfx && !sfx.hasAmbience) sfx.setAmbience(true)
+    // la nuit, des grillons sans vent ; le jour et au crépuscule, le vent et les oiseaux
+    const kind = ambienceOf(this.stage.level) === 'night' ? 'night' : 'meadow'
+    if (sfx && sfx.ambienceKind !== kind) sfx.setAmbience(true, kind)
 
     this.updateSlide(now)
     this.stage.farm.update(now)
     if (this.slide) this.previous?.farm.update(now)
     this.updateWolf(now, dt)
+    this.updateAbduction(now)
     this.sheep.forEach((s) => this.updateSheep(s, now, dt))
+    if (this.spinHint.visible) {
+      // la flèche circulaire tourne dans le sens des aiguilles d'une montre, le carré respire
+      this.spinTurn.rotation.y = -now * 1.6
+      this.spinTurn.position.y = 0.9 + Math.sin(now * 3) * 0.08
+      this.spinHint.scale.setScalar(1 + Math.sin(now * 4) * 0.03)
+    }
     this.updateWobbles(now)
     this.updateSecret(now)
     this.updateParticles(now, dt)

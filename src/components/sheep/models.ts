@@ -108,6 +108,58 @@ export function buildSheep(kit: ToonKit): SheepRig {
   return { root, hop, body, head, eyes, ears, legs, mouth, wool }
 }
 
+// ── l'OVNI ─────────────────────────────────────────
+
+export interface UfoRig {
+  root: THREE.Group
+  /** la soucoupe (elle tangue) */
+  saucer: THREE.Group
+  lights: THREE.Mesh[]
+  /** le rayon tracteur, un cône ouvert sous la soucoupe (sa hauteur se règle avec scale.y) */
+  beam: THREE.Mesh
+  alien: THREE.Group
+}
+
+/** une soucoupe volante cartoon, avec un petit extraterrestre sous la coupole */
+export function buildUfo(kit: ToonKit): UfoRig {
+  const root = new THREE.Group()
+  const saucer = new THREE.Group()
+  root.add(saucer)
+  saucer.add(at(kit.mesh(kit.sphere(1, 32), '#c9d2e6', 0.04), 0, 0, 0, [1.6, 0.34, 1.6]))
+  const rim = kit.mesh(new THREE.TorusGeometry(1.5, 0.09, 10, 48), '#7f88a6', 0.025)
+  rim.rotation.x = Math.PI / 2
+  saucer.add(rim)
+  saucer.add(at(kit.mesh(kit.sphere(0.55, 16), '#6f7896', 0.02), 0, -0.22, 0, [1.2, 0.35, 1.2]))
+  const glass = new THREE.MeshToonMaterial({ color: '#8ff7ff', gradientMap: kit.gradient, transparent: true, opacity: 0.45 })
+  const alien = at(new THREE.Group(), 0, 0.35, 0)
+  alien.add(kit.mesh(kit.sphere(0.24, 16), '#7dff6b', 0.015))
+  ;[-1, 1].forEach((s) => {
+    const eye = at(kit.mesh(kit.sphere(0.08, 10), '#0d0a16', 0), s * 0.09, 0.03, 0.18, [0.8, 1.2, 0.6])
+    eye.rotation.z = s * 0.4
+    alien.add(eye)
+  })
+  ;[-1, 1].forEach((s) => alien.add(at(kit.mesh(kit.cylinder(0.012, 0.012, 0.22, 6), '#7dff6b', 0.008), s * 0.1, 0.28, 0)))
+  ;[-1, 1].forEach((s) => alien.add(at(kit.mesh(kit.sphere(0.04, 8), '#ffe14d', 0.006), s * 0.1, 0.4, 0)))
+  saucer.add(alien)
+  saucer.add(at(new THREE.Mesh(kit.sphere(0.62, 20), glass), 0, 0.25, 0, [1, 0.8, 1]))
+  const lights = Array.from({ length: 10 }, (_, i) => {
+    const a = (i / 10) * Math.PI * 2
+    const light = at(new THREE.Mesh(kit.sphere(0.09, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false })), Math.cos(a) * 1.5, -0.02, Math.sin(a) * 1.5)
+    saucer.add(light)
+    return light
+  })
+  const beamGeo = new THREE.ConeGeometry(1.3, 1, 32, 1, true)
+  beamGeo.translate(0, -0.5, 0)
+  const beam = new THREE.Mesh(
+    beamGeo,
+    new THREE.MeshBasicMaterial({ color: '#9dffde', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })
+  )
+  beam.position.y = -0.25
+  root.add(beam)
+  root.visible = false
+  return { root, saucer, lights, beam, alien }
+}
+
 // ── le loup ────────────────────────────────────────
 
 export interface WolfRig {

@@ -23,7 +23,41 @@ export const LEVELS: string[][] = [
     '##..#S#S#S',
     'S.S.#.W.S.',
   ],
+  [
+    '..S.........W#',
+    '....S.S.S.S...',
+    '#.########.#..',
+    '#.##.....#..S.',
+    'S.##.....###..',
+    '#.S##.##.###S.',
+    'S.##..##.###..',
+    '#.S#.........S',
+    'S.##..#####...',
+  ],
 ]
+
+/**
+ * Le secret de chaque niveau pour passer au suivant :
+ * - barn : la combinaison de la grange (3 lucarnes, 1 porte, la barrière), puis le chemin ;
+ * - null : pas de secret (dernier niveau).
+ * À tout moment (avant le niveau de l'OVNI), cinq tours sur soi-même dans le sens des aiguilles
+ * d'une montre font venir un OVNI, qui emmène le loup au niveau UFO_LEVEL.
+ */
+export const SECRETS: ('barn' | 'ufo' | null)[] = ['barn', 'ufo', null]
+export const UFO_LEVEL = 2
+
+/** tours complets à faire pour appeler l'OVNI */
+export const SPINS = 5
+
+const CLOCKWISE: Record<Dir, Dir> = { right: 'down', down: 'left', left: 'up', up: 'right' }
+
+/** les dernières directions jouées font-elles SPINS tours dans le sens des aiguilles d'une montre ? */
+export function isSpin(dirs: Dir[]) {
+  const n = SPINS * 4
+  if (dirs.length < n) return false
+  const last = dirs.slice(-n)
+  return last.every((d, i) => i === 0 || CLOCKWISE[last[i - 1]] === d)
+}
 
 /** la colonne du passage secret (la 4e), en haut du plateau */
 export const EXIT_X = 3

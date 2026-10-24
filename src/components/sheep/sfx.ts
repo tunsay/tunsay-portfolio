@@ -24,7 +24,7 @@ export class FarmSfx {
   private muted = false
   /** hors du bloc : plus un son, ni même la fin d'un son en cours */
   private hushed = false
-  private ambience: { stop: (now?: boolean) => void } | null = null
+  private ambience: { kind: 'meadow' | 'night'; stop: (now?: boolean) => void } | null = null
 
   constructor() {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
@@ -72,8 +72,9 @@ export class FarmSfx {
     }
   }
 
-  get hasAmbience() {
-    return !!this.ambience
+  /** l'ambiance en cours (null : aucune) */
+  get ambienceKind() {
+    return this.ambience?.kind ?? null
   }
 
   close() {
@@ -82,14 +83,16 @@ export class FarmSfx {
   }
 
   /**
-   * L'ambiance de la ferme, en continu tant que le jeu est à l'écran : un vent doux dans
-   * l'herbe (bruit filtré qui ondule) et des oiseaux qui pépient de temps en temps.
+   * L'ambiance du niveau, en continu tant que le jeu est à l'écran :
+   * - meadow (jour, crépuscule) : un vent doux dans l'herbe (bruit filtré qui ondule) et des
+   *   oiseaux qui pépient de temps en temps ;
+   * - night : pas de vent, rien que des grillons, chacun avec son chant et sa place.
    */
-  setAmbience(on: boolean) {
-    if (!on) {
+  setAmbience(on: boolean, kind: 'meadow' | 'night' = 'meadow') {
+    if (!on || (this.ambience && this.ambience.kind !== kind)) {
       this.ambience?.stop()
       this.ambience = null
-      return
+      if (!on) return
     }
     if (this.ambience || this.hushed || this.ctx.state === 'closed') return
     const t = this.ctx.currentTime
@@ -97,66 +100,95 @@ export class FarmSfx {
     bus.gain.setValueAtTime(0, t)
     bus.gain.linearRampToValueAtTime(1, t + 1.5)
     bus.connect(this.out)
+    const sources: AudioScheduledSourceNode[] = []
+    const timers: number[] = []
 
-    // vent : 4 s de bruit en boucle, passe-bas dont la fréquence et le volume ondulent
-    const length = this.ctx.sampleRate * 4
-    const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate)
-    const data = buffer.getChannelData(0)
-    let brown = 0
-    for (let i = 0; i < length; i++) {
-      brown = (brown + 0.02 * (Math.random() * 2 - 1)) / 1.02
-      data[i] = brown * 3.5
-    }
-    const wind = this.ctx.createBufferSource()
-    wind.buffer = buffer
-    wind.loop = true
-    const lp = this.ctx.createBiquadFilter()
-    lp.type = 'lowpass'
-    lp.frequency.value = 520
-    const level = this.ctx.createGain()
-    level.gain.value = 0.18
-    const gust = this.ctx.createOscillator()
-    gust.frequency.value = 0.09
-    const gustDepth = this.ctx.createGain()
-    gustDepth.gain.value = 260
-    gust.connect(gustDepth).connect(lp.frequency)
-    const swell = this.ctx.createOscillator()
-    swell.frequency.value = 0.13
-    const swellDepth = this.ctx.createGain()
-    swellDepth.gain.value = 0.07
-    swell.connect(swellDepth).connect(level.gain)
-    wind.connect(lp).connect(level).connect(bus)
-    wind.start(t)
-    gust.start(t)
-    swell.start(t)
-
-    // oiseaux : une petite phrase de 2 à 5 pépiements, toutes les 2 à 7 s
-    let timer = 0
-    const sing = () => {
-      const at = this.ctx.currentTime + 0.05
-      const pan = this.ctx.createStereoPanner()
-      pan.pan.value = Math.random() * 1.6 - 0.8
-      pan.connect(bus)
-      const base = 2600 + Math.random() * 1400
-      const notes = 2 + Math.floor(Math.random() * 4)
-      for (let i = 0; i < notes; i++) {
-        const n = at + i * (0.09 + Math.random() * 0.05)
-        const f = base * (0.85 + Math.random() * 0.4)
-        this.osc('sine', n, 0.07, this.gain(n, 0.05, 0.005, 0.07, pan), f, f * (Math.random() < 0.5 ? 1.35 : 0.75))
+    if (kind === 'meadow') {
+      // vent : 4 s de bruit en boucle, passe-bas dont la fréquence et le volume ondulent
+      const length = this.ctx.sampleRate * 4
+      const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate)
+      const data = buffer.getChannelData(0)
+      let brown = 0
+      for (let i = 0; i < length; i++) {
+        brown = (brown + 0.02 * (Math.random() * 2 - 1)) / 1.02
+        data[i] = brown * 3.5
       }
-      timer = window.setTimeout(sing, 2000 + Math.random() * 5000)
+      const wind = this.ctx.createBufferSource()
+      wind.buffer = buffer
+      wind.loop = true
+      const lp = this.ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.value = 520
+      const level = this.ctx.createGain()
+      level.gain.value = 0.18
+      const gust = this.ctx.createOscillator()
+      gust.frequency.value = 0.09
+      const gustDepth = this.ctx.createGain()
+      gustDepth.gain.value = 260
+      gust.connect(gustDepth).connect(lp.frequency)
+      const swell = this.ctx.createOscillator()
+      swell.frequency.value = 0.13
+      const swellDepth = this.ctx.createGain()
+      swellDepth.gain.value = 0.07
+      swell.connect(swellDepth).connect(level.gain)
+      wind.connect(lp).connect(level).connect(bus)
+      ;[wind, gust, swell].forEach((n) => {
+        n.start(t)
+        sources.push(n)
+      })
+
+      // oiseaux : une petite phrase de 2 à 5 pépiements, toutes les 2 à 7 s
+      const sing = () => {
+        const at = this.ctx.currentTime + 0.05
+        const pan = this.ctx.createStereoPanner()
+        pan.pan.value = Math.random() * 1.6 - 0.8
+        pan.connect(bus)
+        const base = 2600 + Math.random() * 1400
+        const notes = 2 + Math.floor(Math.random() * 4)
+        for (let i = 0; i < notes; i++) {
+          const n = at + i * (0.09 + Math.random() * 0.05)
+          const f = base * (0.85 + Math.random() * 0.4)
+          this.osc('sine', n, 0.07, this.gain(n, 0.05, 0.005, 0.07, pan), f, f * (Math.random() < 0.5 ? 1.35 : 0.75))
+        }
+        timers[0] = window.setTimeout(sing, 2000 + Math.random() * 5000)
+      }
+      timers[0] = window.setTimeout(sing, 1200)
+    } else {
+      // grillons : des « cri-cri-cri » (trains de 3 à 4 impulsions très aiguës), chacun à son
+      // rythme, sa hauteur et sa place ; ils ne chantent pas tous en même temps
+      ;[
+        [4300, -0.7, 0.9],
+        [4650, 0.5, 1.15],
+        [3950, 0.1, 1.4],
+        [4900, 0.85, 0.75],
+      ].forEach(([freq, side, pace], i) => {
+        const pan = this.ctx.createStereoPanner()
+        pan.pan.value = side
+        pan.connect(bus)
+        const chirp = () => {
+          const at = this.ctx.currentTime + 0.03
+          const pulses = 3 + Math.floor(Math.random() * 2)
+          for (let k = 0; k < pulses; k++) {
+            const p = at + k * 0.045
+            this.osc('sine', p, 0.025, this.gain(p, 0.035, 0.004, 0.025, pan), freq)
+          }
+          // de temps en temps, un silence plus long
+          timers[i] = window.setTimeout(chirp, pace * (Math.random() < 0.15 ? 2600 : 520 + Math.random() * 260))
+        }
+        timers[i] = window.setTimeout(chirp, 300 + i * 370)
+      })
     }
-    timer = window.setTimeout(sing, 1200)
 
     this.ambience = {
+      kind,
       // fondu court quand le jeu passe hors de l'écran, coupure nette quand on quitte le bloc
       stop: (cut = false) => {
-        window.clearTimeout(timer)
+        timers.forEach((id) => window.clearTimeout(id))
         const now = this.ctx.currentTime
         bus.gain.cancelScheduledValues(now)
         if (cut) bus.gain.setValueAtTime(0, now)
         else bus.gain.setTargetAtTime(0, now, 0.2)
-        ;[wind, gust, swell].forEach((n) => n.stop(cut ? now : now + 1))
+        sources.forEach((n) => n.stop(cut ? now : now + 1))
       },
     }
   }
@@ -366,6 +398,50 @@ export class FarmSfx {
       n.start(t)
       n.stop(t + dur + 0.05)
     })
+  }
+
+  /** l'OVNI : le « ouiii-ouuu » chevrotant d'un thérémine de film de science-fiction */
+  ufo() {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    const dur = 2.2
+    const o = this.ctx.createOscillator()
+    o.type = 'sine'
+    o.frequency.setValueAtTime(520, t)
+    o.frequency.exponentialRampToValueAtTime(1150, t + 0.5)
+    o.frequency.exponentialRampToValueAtTime(640, t + 1.1)
+    o.frequency.exponentialRampToValueAtTime(980, t + 1.6)
+    o.frequency.exponentialRampToValueAtTime(420, t + dur)
+    const vib = this.ctx.createOscillator()
+    vib.frequency.value = 7
+    const depth = this.ctx.createGain()
+    depth.gain.value = 45
+    vib.connect(depth).connect(o.frequency)
+    o.connect(this.gain(t, 0.22, 0.15, dur))
+    ;[o, vib].forEach((n) => {
+      n.start(t)
+      n.stop(t + dur + 0.2)
+    })
+  }
+
+  /** le rayon tracteur : un bourdonnement qui monte, avec un frémissement */
+  beam(dur = 1) {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    const lp = this.ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(400, t)
+    lp.frequency.exponentialRampToValueAtTime(2400, t + dur)
+    lp.connect(this.gain(t, 0.2, 0.1, dur))
+    const o = this.osc('sawtooth', t, dur, lp, 90, 240)
+    const trem = this.ctx.createOscillator()
+    trem.frequency.value = 14
+    const depth = this.ctx.createGain()
+    depth.gain.value = 25
+    trem.connect(depth).connect(o.frequency)
+    trem.start(t)
+    trem.stop(t + dur + 0.05)
+    this.osc('sine', t, dur, this.gain(t, 0.08, 0.2, dur), 1600, 3200)
   }
 
   // ── passage secret ──
