@@ -133,17 +133,18 @@ function SheepBlock() {
 
   const later = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms))
 
-  const showSecret = (stage: SecretStage) => {
+  // stables (elles ne touchent qu'à des refs) : on peut s'en servir dans les autres callbacks
+  const showSecret = useCallback((stage: SecretStage) => {
     secretRef.current = stage
     sceneRef.current?.setSecret(stage, guided.current)
-  }
+  }, [])
 
   /** la combinaison repart de zéro, en silence (rien ne la montre tant que la bergerie n'est pas vide) */
-  const hideSecret = () => {
+  const hideSecret = useCallback(() => {
     windowHits.current = 0
     guided.current = false
     showSecret('window')
-  }
+  }, [showSecret])
 
   /** remet un niveau au départ (par défaut le niveau en cours) : moutons qui retombent du ciel, passage refermé */
   const restart = useCallback((level = gameRef.current.level) => {
@@ -162,7 +163,7 @@ function SheepBlock() {
       }
     }
     hideSecret()
-  }, [])
+  }, [hideSecret])
 
   const start = () => {
     sound()
@@ -233,7 +234,7 @@ function SheepBlock() {
         })
       }
     },
-    [sound, restart]
+    [sound, restart, hideSecret, showSecret]
   )
 
   /**
@@ -271,7 +272,7 @@ function SheepBlock() {
         showSecret('window')
       }
     },
-    [sound]
+    [sound, showSecret]
   )
   const pickRef = useRef(pick)
   pickRef.current = pick
