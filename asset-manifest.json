@@ -1,13 +1,13 @@
 {
   "files": {
     "main.css": "/tunsay-portfolio/static/css/main.91e8d941.css",
-    "main.js": "/tunsay-portfolio/static/js/main.9e60a793.js",
+    "main.js": "/tunsay-portfolio/static/js/main.02e66620.js",
     "static/css/436.8a3095e4.chunk.css": "/tunsay-portfolio/static/css/436.8a3095e4.chunk.css",
     "static/js/436.1b94a14d.chunk.js": "/tunsay-portfolio/static/js/436.1b94a14d.chunk.js",
     "static/css/255.9c54e0c2.chunk.css": "/tunsay-portfolio/static/css/255.9c54e0c2.chunk.css",
     "static/js/255.f6d1c27f.chunk.js": "/tunsay-portfolio/static/js/255.f6d1c27f.chunk.js",
-    "static/css/714.47b5bad8.chunk.css": "/tunsay-portfolio/static/css/714.47b5bad8.chunk.css",
-    "static/js/714.b295bb05.chunk.js": "/tunsay-portfolio/static/js/714.b295bb05.chunk.js",
+    "static/css/714.b03ce998.chunk.css": "/tunsay-portfolio/static/css/714.b03ce998.chunk.css",
+    "static/js/714.e0b527ad.chunk.js": "/tunsay-portfolio/static/js/714.e0b527ad.chunk.js",
     "static/js/139.555d71c7.chunk.js": "/tunsay-portfolio/static/js/139.555d71c7.chunk.js",
     "static/js/57.4e7a1359.chunk.js": "/tunsay-portfolio/static/js/57.4e7a1359.chunk.js",
     "static/js/316.3954c61a.chunk.js": "/tunsay-portfolio/static/js/316.3954c61a.chunk.js",
@@ -22,8 +22,8 @@
     "static/js/837.c8166703.chunk.js": "/tunsay-portfolio/static/js/837.c8166703.chunk.js",
     "static/js/998.42fc5a4c.chunk.js": "/tunsay-portfolio/static/js/998.42fc5a4c.chunk.js",
     "static/js/531.d53422c1.chunk.js": "/tunsay-portfolio/static/js/531.d53422c1.chunk.js",
-    "static/js/59.a843733b.chunk.js": "/tunsay-portfolio/static/js/59.a843733b.chunk.js",
-    "static/js/372.05c36ae9.chunk.js": "/tunsay-portfolio/static/js/372.05c36ae9.chunk.js",
+    "static/js/151.a013f873.chunk.js": "/tunsay-portfolio/static/js/151.a013f873.chunk.js",
+    "static/js/372.f5cfda70.chunk.js": "/tunsay-portfolio/static/js/372.f5cfda70.chunk.js",
     "static/js/408.61c81db1.chunk.js": "/tunsay-portfolio/static/js/408.61c81db1.chunk.js",
     "static/js/607.73b8c389.chunk.js": "/tunsay-portfolio/static/js/607.73b8c389.chunk.js",
     "static/media/metal-gear-solid-3-snake-eater-art.jpg": "/tunsay-portfolio/static/media/metal-gear-solid-3-snake-eater-art.9e1fbbcc69be9722f170.jpg",
@@ -65,23 +65,23 @@
     "static/media/logo-konami.png": "/tunsay-portfolio/static/media/logo-konami.fb3d060faa9edfa29b2b.png",
     "index.html": "/tunsay-portfolio/index.html",
     "main.91e8d941.css.map": "/tunsay-portfolio/static/css/main.91e8d941.css.map",
-    "main.9e60a793.js.map": "/tunsay-portfolio/static/js/main.9e60a793.js.map",
+    "main.02e66620.js.map": "/tunsay-portfolio/static/js/main.02e66620.js.map",
     "436.8a3095e4.chunk.css.map": "/tunsay-portfolio/static/css/436.8a3095e4.chunk.css.map",
     "436.1b94a14d.chunk.js.map": "/tunsay-portfolio/static/js/436.1b94a14d.chunk.js.map",
     "255.9c54e0c2.chunk.css.map": "/tunsay-portfolio/static/css/255.9c54e0c2.chunk.css.map",
     "255.f6d1c27f.chunk.js.map": "/tunsay-portfolio/static/js/255.f6d1c27f.chunk.js.map",
-    "714.47b5bad8.chunk.css.map": "/tunsay-portfolio/static/css/714.47b5bad8.chunk.css.map",
-    "714.b295bb05.chunk.js.map": "/tunsay-portfolio/static/js/714.b295bb05.chunk.js.map",
+    "714.b03ce998.chunk.css.map": "/tunsay-portfolio/static/css/714.b03ce998.chunk.css.map",
+    "714.e0b527ad.chunk.js.map": "/tunsay-portfolio/static/js/714.e0b527ad.chunk.js.map",
     "485.405a4243.chunk.js.map": "/tunsay-portfolio/static/js/485.405a4243.chunk.js.map",
     "453.c8758d88.chunk.js.map": "/tunsay-portfolio/static/js/453.c8758d88.chunk.js.map",
     "365.3fe80eee.chunk.js.map": "/tunsay-portfolio/static/js/365.3fe80eee.chunk.js.map",
-    "59.a843733b.chunk.js.map": "/tunsay-portfolio/static/js/59.a843733b.chunk.js.map",
-    "372.05c36ae9.chunk.js.map": "/tunsay-portfolio/static/js/372.05c36ae9.chunk.js.map",
+    "151.a013f873.chunk.js.map": "/tunsay-portfolio/static/js/151.a013f873.chunk.js.map",
+    "372.f5cfda70.chunk.js.map": "/tunsay-portfolio/static/js/372.f5cfda70.chunk.js.map",
     "408.61c81db1.chunk.js.map": "/tunsay-portfolio/static/js/408.61c81db1.chunk.js.map",
     "607.73b8c389.chunk.js.map": "/tunsay-portfolio/static/js/607.73b8c389.chunk.js.map"
   },
   "entrypoints": [
     "static/css/main.91e8d941.css",
-    "static/js/main.9e60a793.js"
+    "static/js/main.02e66620.js"
   ]
 }
