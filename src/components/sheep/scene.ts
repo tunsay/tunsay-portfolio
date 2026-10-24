@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { Cell, Dir, EXIT_X, GameState, Outcome, SECRETS, STEP, initialState, isWall, levelSize } from './level'
+import { Cell, Dir, EXIT_X, GameState, Outcome, SECRETS, SECRET_LEVEL, STEP, initialState, isWall, levelSize } from './level'
 import { ToonKit, at } from './toon'
 import { buildSheep, buildUfo, buildWolf, SheepRig, UfoRig, WolfRig } from './models'
 import { buildGraveyard } from './graveyard'
+import { buildPatchwork } from './patchwork'
 import { buildFarm, Critter, Farm } from './decor'
 import { buildPasture } from './pasture'
 import { Ambience, Sky } from './sky'
@@ -35,6 +36,8 @@ export interface SheepSceneOptions {
   sound: () => FarmSfx | null
   /** clic sur la lucarne, la porte ou la barrière (seulement quand ils sont cliquables) */
   onPick: (spot: Hotspot) => void
+  /** clic sur la mare du premier niveau (passage vers le niveau secret) ; absent : la mare ne réagit pas */
+  onLake?: () => void
 }
 
 const BOARD_Y = 0.3
@@ -50,7 +53,7 @@ const SLIDE = 1.5
 const WALK_STEP = 0.11
 
 /** l'ambiance de chaque niveau (le dernier sert pour les suivants) */
-const AMBIENCES: Ambience[] = ['day', 'dusk', 'night']
+const AMBIENCES: Ambience[] = ['day', 'dusk', 'night', 'day']
 const ambienceOf = (level: number) => AMBIENCES[Math.min(level, AMBIENCES.length - 1)]
 
 const ease = (p: number) => 1 - Math.pow(1 - p, 3)
@@ -523,7 +526,9 @@ export class SheepScene {
         ? buildFarm(this.kit, stage.hw, stage.hd, pathX)
         : level === 1
           ? buildPasture(this.kit, stage.hw, stage.hd, entryX === undefined ? 0 : entryX + 0.5 - stage.hw)
-          : buildGraveyard(this.kit, stage.hw, stage.hd)
+          : level === SECRET_LEVEL
+            ? buildPatchwork(this.kit, stage.hw, stage.hd)
+            : buildGraveyard(this.kit, stage.hw, stage.hd)
     group.add(stage.farm.group)
     return stage
   }
@@ -1047,13 +1052,21 @@ export class SheepScene {
     this.arrow.scale.setScalar(1.6)
   }
 
-  /** ce qu'il y a de cliquable sous le pointeur : un objet du passage secret, ou un animal */
-  private pickAt(e: PointerEvent): { spot: Hotspot } | { critter: Critter } | null {
+  /** ce qu'il y a de cliquable sous le pointeur : un objet du passage secret, un animal, ou la mare */
+  private pickAt(e: PointerEvent): { spot: Hotspot } | { critter: Critter } | { lake: true } | null {
     const rect = this.renderer.domElement.getBoundingClientRect()
     this.ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1)
     this.raycaster.setFromCamera(this.ndc, this.camera)
     let best = Infinity
-    let found: { spot: Hotspot } | { critter: Critter } | null = null
+    let found: { spot: Hotspot } | { critter: Critter } | { lake: true } | null = null
+    const lake = this.opts.onLake && this.stage.farm.lake
+    if (lake) {
+      const hit = this.raycaster.intersectObject(lake, true)[0]
+      if (hit) {
+        best = hit.distance
+        found = { lake: true }
+      }
+    }
     this.pickable.forEach((name) => {
       const obj = this.spot(name)
       const hit = obj && this.raycaster.intersectObject(obj, true)[0]
@@ -1076,7 +1089,7 @@ export class SheepScene {
     if (e.pointerType !== 'mouse' || this.slide || this.abduction) return
     // le curseur « main » sur les animaux, et sur le passage secret seulement une fois révélé
     const hit = this.pickAt(e)
-    const show = !!hit && ('critter' in hit || this.guided)
+    const show = !!hit && ('critter' in hit || 'lake' in hit || this.guided)
     this.renderer.domElement.style.cursor = show ? 'pointer' : ''
   }
 
@@ -1087,6 +1100,10 @@ export class SheepScene {
     if ('critter' in hit) {
       hit.critter.poke(this.now)
       this.opts.sound()?.moo(hit.critter.voice)
+      return
+    }
+    if ('lake' in hit) {
+      this.opts.onLake?.()
       return
     }
     const obj = this.spot(hit.spot)

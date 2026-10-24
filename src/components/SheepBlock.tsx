@@ -11,7 +11,7 @@ import {
   faVolumeHigh,
   faVolumeXmark,
 } from '@fortawesome/free-solid-svg-icons'
-import { Dir, GameState, SECRETS, UFO_LEVEL, initialState, isLastLevel, isSpin, step } from './sheep/level'
+import { Dir, GameState, SECRETS, SECRET_LEVEL, UFO_LEVEL, initialState, isLastLevel, isSpin, step } from './sheep/level'
 import type { FarmSfx } from './sheep/sfx'
 import type { Hotspot, SecretStage, SheepScene } from './sheep/scene'
 import { dropFocus, takeFocus } from './useScreenFocus'
@@ -55,6 +55,9 @@ const TRAVEL_MS = 2200
 const ABDUCT_MS = 5800
 /** directions gardées en mémoire pour reconnaître les tours sur soi-même */
 const SPIN_MEMORY = 40
+
+/** le site tourne sur la machine du développeur (le niveau secret n'existe que là) */
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
 
 /**
  * - menu : l'écran d'accueil du jeu, sur la ferme floutée. La page défile normalement.
@@ -303,6 +306,17 @@ function SheepBlock() {
     [sound, showSecret]
   )
   const pickRef = useRef(pick)
+
+  /** plouf dans la mare du premier niveau : direction le niveau secret (en local seulement) */
+  const dive = useCallback(() => {
+    const p = phaseRef.current
+    if ((p !== 'playing' && p !== 'secret') || gameRef.current.level !== 0) return
+    sound()?.splash()
+    restart(SECRET_LEVEL)
+    setPhase('playing')
+  }, [sound, restart])
+  const diveRef = useRef(dive)
+  diveRef.current = dive
   pickRef.current = pick
 
   const undo = useCallback(() => {
@@ -361,7 +375,12 @@ function SheepBlock() {
               setStatus('no-3d')
               return
             }
-            scene = new Scene(stage, gameRef.current, { sound: () => sfxRef.current, onPick: (spot) => pickRef.current(spot) })
+            scene = new Scene(stage, gameRef.current, {
+              sound: () => sfxRef.current,
+              onPick: (spot) => pickRef.current(spot),
+              // le niveau secret n'est accessible qu'en local, pas sur le site en ligne
+              onLake: LOCAL ? () => diveRef.current() : undefined,
+            })
             shownLevel.current = gameRef.current.level
             scene.setSecret(secretRef.current, guided.current)
             sceneRef.current = scene
@@ -551,7 +570,7 @@ function SheepBlock() {
       {inGame && (
         <div className="sheep__hud">
           <p className="sheep__counts" aria-live="polite">
-            <span className="sheep__level">Niveau {game.level + 1}</span>
+            <span className="sheep__level">{game.level === SECRET_LEVEL ? 'Niveau secret' : `Niveau ${game.level + 1}`}</span>
             <strong>{left}</strong> {left > 1 ? 'moutons' : 'mouton'}
           </p>
           <div className="sheep__tools">

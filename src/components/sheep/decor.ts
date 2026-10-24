@@ -37,6 +37,8 @@ export interface Farm {
   /** la lucarne jaune et la porte de la grange (cliquables pour le passage secret), s'il y a une grange */
   window?: THREE.Object3D
   door?: THREE.Object3D
+  /** la mare (son clic mène au niveau secret, en local seulement) */
+  lake?: THREE.Object3D
   critters: Critter[]
   update: (now: number) => void
   dispose: () => void
@@ -275,6 +277,7 @@ export function buildFarm(kit: ToonKit, hw: number, hd: number, pathX: number): 
     group: farm,
     window: hayloft,
     door,
+    lake: pond,
     critters: [],
     update(now: number) {
       blades.rotation.z = -now * 0.9

@@ -400,6 +400,27 @@ export class FarmSfx {
     })
   }
 
+  /** plouf : on plonge dans la mare (vers le niveau secret) */
+  splash() {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    this.osc('sine', t, 0.25, this.gain(t, 0.5, 0.005, 0.25), 900, 160)
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.noise
+    const f = this.ctx.createBiquadFilter()
+    f.type = 'bandpass'
+    f.Q.value = 0.9
+    f.frequency.setValueAtTime(2200, t)
+    f.frequency.exponentialRampToValueAtTime(500, t + 0.5)
+    src.connect(f).connect(this.gain(t, 0.45, 0.01, 0.5))
+    src.start(t)
+    src.stop(t + 0.6)
+    ;[0.18, 0.3, 0.41].forEach((d, i) => {
+      const at = t + d
+      this.osc('sine', at, 0.08, this.gain(at, 0.15, 0.003, 0.08), 700 + i * 260, 1400 + i * 300)
+    })
+  }
+
   /** l'OVNI : le « ouiii-ouuu » chevrotant d'un thérémine de film de science-fiction */
   ufo() {
     if (!this.live) return

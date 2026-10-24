@@ -34,16 +34,31 @@ export const LEVELS: string[][] = [
     '#.S#.........S',
     'S.##..#####...',
   ],
+  // le niveau secret : on n'y arrive qu'en cliquant sur la mare du premier niveau (en local)
+  [
+    'S..##S...S...S',
+    '.#S#.#.#S#.##.',
+    '....S....S....',
+    '.##SWS##.#S#.#',
+    '.##.S.#S...#.S',
+    'S...#.S.#S.#.#',
+    '#.S#S.#S..##..',
+    '.S.S...#....S.',
+    '...#S#S.S.#..#',
+  ],
 ]
+
+/** l'indice du niveau secret */
+export const SECRET_LEVEL = 3
 
 /**
  * Le secret de chaque niveau pour passer au suivant :
  * - barn : la combinaison de la grange (3 lucarnes, 1 porte, la barrière), puis le chemin ;
- * - null : pas de secret (dernier niveau).
+ * - null : pas de secret (dernier niveau, niveau secret) : la bergerie vide, c'est la fin.
  * À tout moment (avant le niveau de l'OVNI), cinq tours sur soi-même dans le sens des aiguilles
  * d'une montre font venir un OVNI, qui emmène le loup au niveau UFO_LEVEL.
  */
-export const SECRETS: ('barn' | 'ufo' | null)[] = ['barn', 'ufo', null]
+export const SECRETS: ('barn' | 'ufo' | null)[] = ['barn', 'ufo', null, null]
 export const UFO_LEVEL = 2
 
 /** tours complets à faire pour appeler l'OVNI */
@@ -105,7 +120,8 @@ export type Outcome =
   | { kind: 'exit'; dir: Dir }
 
 export const levelSize = (level: number) => ({ width: LEVELS[level][0].length, height: LEVELS[level].length })
-export const isLastLevel = (level: number) => level >= LEVELS.length - 1
+/** plus rien après ce niveau (pas de secret pour continuer) : le finir, c'est la fin */
+export const isLastLevel = (level: number) => !SECRETS[level]
 
 const WALLS = LEVELS.map((rows) => {
   const walls = new Set<string>()
