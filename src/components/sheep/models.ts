@@ -1,0 +1,189 @@
+import * as THREE from 'three'
+import { ToonKit, at } from './toon'
+
+/**
+ * Les deux personnages, modelés en code comme des jouets arrondis. Tournés vers +z.
+ * Chaque partie animée a son groupe : `root` (case et orientation), `hop` (sauts),
+ * `body` (respiration, gonflement), `head`, les yeux (clignements), la queue…
+ */
+
+const FACE = '#3a2547'
+
+/** un œil rond : blanc, pupille, reflet. Son groupe sert aux clignements et aux yeux écarquillés. */
+function eye(kit: ToonKit, x: number, y: number, z: number, r: number) {
+  const group = at(new THREE.Group(), x, y, z)
+  group.add(kit.mesh(kit.sphere(r, 16), '#ffffff', 0.008))
+  group.add(at(kit.mesh(kit.sphere(r * 0.55, 12), '#120818', 0), 0, 0, r * 0.62))
+  group.add(at(kit.mesh(kit.sphere(r * 0.18, 8), '#ffffff', 0), r * 0.2, r * 0.22, r * 0.98))
+  return group
+}
+
+// ── le mouton ──────────────────────────────────────
+
+export interface SheepRig {
+  root: THREE.Group
+  hop: THREE.Group
+  body: THREE.Group
+  head: THREE.Group
+  eyes: THREE.Group[]
+  ears: THREE.Group[]
+  legs: THREE.Object3D[]
+  /** la bouche : une fente fermée, qui s'ouvre en rond pour bêler */
+  mouth: THREE.Object3D
+  /** laine propre à ce mouton : elle rosit quand il gonfle */
+  wool: THREE.MeshToonMaterial
+}
+
+const PUFFS: [number, number, number, number][] = [
+  [0.22, 0.06, 0.12, 0.15],
+  [-0.22, 0.06, 0.12, 0.15],
+  [0.24, 0.05, -0.12, 0.15],
+  [-0.24, 0.05, -0.12, 0.15],
+  [0, 0.2, 0, 0.16],
+  [0.13, 0.17, 0.13, 0.13],
+  [-0.13, 0.17, 0.13, 0.13],
+  [0.13, 0.17, -0.14, 0.13],
+  [-0.13, 0.17, -0.14, 0.13],
+  [0, 0.05, -0.26, 0.14],
+  [0, 0, 0.2, 0.15],
+]
+
+export function buildSheep(kit: ToonKit): SheepRig {
+  const wool = kit.mat('#ffffff', true)
+  const root = new THREE.Group()
+  const hop = new THREE.Group()
+  root.add(hop)
+
+  const body = at(new THREE.Group(), 0, 0.36, 0)
+  hop.add(body)
+  body.add(at(kit.mesh(kit.sphere(0.27), wool, 0.02), 0, 0, 0, [1.15, 0.92, 1.05]))
+  PUFFS.forEach(([x, y, z, r]) => body.add(at(kit.mesh(kit.sphere(r, 14), wool, 0.018), x, y, z)))
+
+  const head = at(new THREE.Group(), 0, 0.07, 0.27)
+  body.add(head)
+  head.add(at(kit.mesh(kit.sphere(0.15), FACE, 0.018), 0, 0, 0, [1, 1.06, 0.92]))
+  const eyes = [eye(kit, -0.062, 0.03, 0.11, 0.05), eye(kit, 0.062, 0.03, 0.11, 0.05)]
+  eyes.forEach((e) => head.add(e))
+  // joues roses
+  ;[-1, 1].forEach((s) => head.add(at(kit.mesh(kit.sphere(0.028, 10), '#ff6fae', 0), s * 0.09, -0.045, 0.115, [1, 0.6, 0.5])))
+  const mouth = at(new THREE.Group(), 0, -0.075, 0.125)
+  mouth.add(at(kit.mesh(kit.sphere(0.03, 12), '#c2185b', 0.006), 0, 0, 0, [1.2, 1, 0.5]))
+  mouth.scale.set(1, 0.18, 1)
+  head.add(mouth)
+  // oreilles tombantes
+  const ears = [-1, 1].map((s) => {
+    const ear = at(new THREE.Group(), s * 0.14, 0.04, -0.01)
+    ear.rotation.z = s * -0.5
+    ear.add(at(kit.mesh(kit.sphere(0.065, 12), FACE, 0.014), s * 0.05, 0, 0, [1.6, 0.6, 0.9]))
+    head.add(ear)
+    return ear
+  })
+  // houppette et petite fleur jaune
+  ;[
+    [0, 0.14, 0.01, 0.07],
+    [-0.06, 0.12, -0.02, 0.055],
+    [0.055, 0.125, -0.025, 0.055],
+  ].forEach(([x, y, z, r]) => head.add(at(kit.mesh(kit.sphere(r, 12), wool, 0.014), x, y, z)))
+  const flower = at(new THREE.Group(), 0.1, 0.14, 0.04)
+  flower.rotation.set(0.5, 0, -0.4)
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2
+    flower.add(at(kit.mesh(kit.sphere(0.028, 10), '#ffd21f', 0.008), Math.cos(a) * 0.035, 0, Math.sin(a) * 0.035))
+  }
+  flower.add(at(kit.mesh(kit.sphere(0.022, 10), '#ff7a00', 0), 0, 0.012, 0))
+  head.add(flower)
+
+  const legs = [
+    [-0.13, 0.12],
+    [0.13, 0.12],
+    [-0.13, -0.12],
+    [0.13, -0.12],
+  ].map(([x, z]) => {
+    const pivot = at(new THREE.Group(), x, 0.24, z)
+    pivot.add(at(kit.mesh(kit.cylinder(0.048, 0.042, 0.24, 10), FACE, 0.014), 0, -0.12, 0))
+    hop.add(pivot)
+    return pivot
+  })
+
+  return { root, hop, body, head, eyes, ears, legs, mouth, wool }
+}
+
+// ── le loup ────────────────────────────────────────
+
+export interface WolfRig {
+  root: THREE.Group
+  hop: THREE.Group
+  body: THREE.Group
+  head: THREE.Group
+  eyes: THREE.Group[]
+  ears: THREE.Group[]
+  tail: THREE.Group
+  tongue: THREE.Object3D
+  legs: THREE.Group[]
+}
+
+const FUR = '#ff7a1a'
+const DARK = '#5b2412'
+const CREAM = '#fff4dc'
+
+export function buildWolf(kit: ToonKit): WolfRig {
+  const root = new THREE.Group()
+  const hop = new THREE.Group()
+  root.add(hop)
+
+  const body = at(new THREE.Group(), 0, 0.34, 0)
+  hop.add(body)
+  const torso = kit.mesh(kit.capsule(0.17, 0.26), FUR, 0.022)
+  torso.rotation.x = Math.PI / 2
+  body.add(torso)
+  body.add(at(kit.mesh(kit.sphere(0.15), DARK, 0.016), 0, 0.09, -0.04, [1.02, 0.55, 1.6]))
+  body.add(at(kit.mesh(kit.sphere(0.13), CREAM, 0), 0, -0.07, 0.1, [1, 0.8, 1.3]))
+
+  const head = at(new THREE.Group(), 0, 0.2, 0.25)
+  body.add(head)
+  head.add(at(kit.mesh(kit.sphere(0.2), FUR, 0.022), 0, 0, 0, [1.08, 0.96, 1]))
+  head.add(at(kit.mesh(kit.sphere(0.19), DARK, 0.016), 0, 0.075, -0.03, [1.04, 0.62, 0.95]))
+  head.add(at(kit.mesh(kit.sphere(0.11), CREAM, 0.016), 0, -0.07, 0.15, [1.05, 0.75, 1.25]))
+  head.add(at(kit.mesh(kit.sphere(0.042, 12), '#1a0d14', 0.008), 0, -0.03, 0.29, [1.2, 0.9, 1]))
+  ;[-1, 1].forEach((s) => head.add(at(kit.mesh(kit.sphere(0.09, 12), CREAM, 0.014), s * 0.14, -0.07, 0.06, [1, 0.85, 0.9])))
+  const eyes = [eye(kit, -0.08, 0.035, 0.155, 0.052), eye(kit, 0.08, 0.035, 0.155, 0.052)]
+  eyes.forEach((e) => head.add(e))
+  // sourcils de chenapan
+  ;[-1, 1].forEach((s) => {
+    const brow = at(kit.mesh(kit.box(0.085, 0.022, 0.03, 0.01), '#1a0d14', 0), s * 0.08, 0.1, 0.18)
+    brow.rotation.z = s * 0.38
+    head.add(brow)
+  })
+  const ears = [-1, 1].map((s) => {
+    const ear = at(new THREE.Group(), s * 0.12, 0.16, -0.03)
+    ear.rotation.z = s * -0.32
+    ear.add(at(kit.mesh(kit.cone(0.075, 0.2, 12), DARK, 0.016), 0, 0.08, 0))
+    ear.add(at(kit.mesh(kit.cone(0.04, 0.12, 10), '#ff8fb3', 0), 0, 0.06, 0.03))
+    head.add(ear)
+    return ear
+  })
+  const tongue = at(kit.mesh(kit.sphere(0.045, 12), '#ff4f86', 0.01), 0, -0.13, 0.22, [1, 0.35, 1.4])
+  tongue.scale.setScalar(0.0001)
+  head.add(tongue)
+
+  const tail = at(new THREE.Group(), 0, 0.06, -0.27)
+  tail.rotation.x = -0.7
+  tail.add(at(kit.mesh(kit.sphere(0.1), FUR, 0.02), 0, 0, -0.16, [0.8, 0.8, 2]))
+  tail.add(at(kit.mesh(kit.sphere(0.075, 14), CREAM, 0.016), 0, 0, -0.33))
+  body.add(tail)
+
+  const legs = [
+    [-0.1, 0.13],
+    [0.1, 0.13],
+    [-0.1, -0.13],
+    [0.1, -0.13],
+  ].map(([x, z]) => {
+    const pivot = at(new THREE.Group(), x, 0.24, z)
+    pivot.add(at(kit.mesh(kit.cylinder(0.05, 0.045, 0.22, 10), DARK, 0.014), 0, -0.11, 0))
+    pivot.add(at(kit.mesh(kit.sphere(0.052, 10), CREAM, 0.012), 0, -0.22, 0.02, [1, 0.6, 1.2]))
+    hop.add(pivot)
+    return pivot
+  })
+
+  return { root, hop, body, head, eyes, ears, tail, tongue, legs }
+}

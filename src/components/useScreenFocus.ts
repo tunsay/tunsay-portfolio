@@ -5,9 +5,22 @@ const ENTER = 0.6
 const LEAVE = 0.25
 
 /** le visiteur est en train d'écrire, ou dans une fenêtre par-dessus la page : on ne lui prend pas le focus */
-function busyElsewhere(el: Element | null) {
+export function busyElsewhere(el: Element | null) {
   if (!(el instanceof HTMLElement) || el === document.body) return false
   return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || !!el.closest('[role="dialog"], [aria-modal="true"]')
+}
+
+/** donne le focus au bloc qui arrive, sans défiler ; pris en défilant (pas à la touche Tab) : pas de cadre (voir index.css) */
+export function takeFocus(el: HTMLElement) {
+  if (el.contains(document.activeElement) || busyElsewhere(document.activeElement)) return
+  el.dataset.screenFocus = ''
+  el.focus({ preventScroll: true })
+}
+
+/** le bloc qu'on quitte rend le focus */
+export function dropFocus(el: HTMLElement) {
+  const focused = document.activeElement
+  if (focused instanceof HTMLElement && el.contains(focused)) focused.blur()
 }
 
 /**
@@ -31,15 +44,10 @@ export function useScreenFocus(ref: RefObject<HTMLElement>, onLeave?: () => void
         const ratio = entries[entries.length - 1].intersectionRatio
         if (!onScreen && ratio >= ENTER) {
           onScreen = true
-          if (!el.contains(document.activeElement) && !busyElsewhere(document.activeElement)) {
-            // pris en défilant, pas à la touche Tab : pas de cadre de focus (voir index.css)
-            el.dataset.screenFocus = ''
-            el.focus({ preventScroll: true })
-          }
+          takeFocus(el)
         } else if (onScreen && ratio < LEAVE) {
           onScreen = false
-          const focused = document.activeElement
-          if (focused instanceof HTMLElement && el.contains(focused)) focused.blur()
+          dropFocus(el)
           leave.current?.()
         }
       },

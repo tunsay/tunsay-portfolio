@@ -1,0 +1,131 @@
+/**
+ * L'énigme du loup et des moutons : le plateau et les règles, sans 3D.
+ *
+ * On joue le loup. Il avance d'une case à la fois, sur l'herbe uniquement (les caisses
+ * bloquent tout le monde). En avançant vers un mouton, il le pousse d'une case, si la case
+ * derrière est de l'herbe libre. Un mouton poussé qui touche d'autres moutons (par les côtés)
+ * éclate avec tout le groupe qu'il touche, de proche en proche. But : vider le plateau.
+ */
+
+/** W : le loup, S : un mouton, # : une caisse, . : de l'herbe. Ligne 0 = le fond du plateau. */
+export const LEVEL = [
+  'WS....#',
+  'S####.S',
+  '....#S#',
+  '....#.#',
+  '.S.S#.#',
+  'S...S.S',
+  '..S.###',
+]
+
+export const SIZE = LEVEL.length
+
+export type Dir = 'up' | 'down' | 'left' | 'right'
+
+export const STEP: Record<Dir, readonly [number, number]> = {
+  up: [0, -1],
+  down: [0, 1],
+  left: [-1, 0],
+  right: [1, 0],
+}
+
+export interface Cell {
+  x: number
+  y: number
+}
+
+export interface Sheep extends Cell {
+  id: number
+}
+
+export interface GameState {
+  wolf: Cell
+  sheep: Sheep[]
+  moves: number
+}
+
+export type Outcome =
+  | { kind: 'move'; dir: Dir }
+  /** `popped` : les moutons qui éclatent, vague par vague (le poussé, ses voisins, les voisins des voisins…) */
+  | { kind: 'push'; dir: Dir; sheep: number; to: Cell; popped: number[][] }
+  /** le loup bute : sur le bord, une caisse, ou un mouton qui ne peut pas avancer (`sheep`) */
+  | { kind: 'blocked'; dir: Dir; by: 'edge' | 'wall' | 'sheep'; at: Cell; sheep?: number }
+
+const WALLS = new Set<string>()
+LEVEL.forEach((row, y) =>
+  row.split('').forEach((c, x) => {
+    if (c === '#') WALLS.add(`${x},${y}`)
+  })
+)
+
+export const isWall = (x: number, y: number) => WALLS.has(`${x},${y}`)
+const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < SIZE && y < SIZE
+const free = (x: number, y: number) => inside(x, y) && !isWall(x, y)
+
+export function initialState(): GameState {
+  let wolf: Cell = { x: 0, y: 0 }
+  const sheep: Sheep[] = []
+  LEVEL.forEach((row, y) =>
+    row.split('').forEach((c, x) => {
+      if (c === 'W') wolf = { x, y }
+      if (c === 'S') sheep.push({ id: sheep.length, x, y })
+    })
+  )
+  return { wolf, sheep, moves: 0 }
+}
+
+/** le groupe de moutons collés au mouton `start`, par vagues de distance */
+function popWaves(sheep: Sheep[], start: Sheep) {
+  const at = new Map<string, Sheep>()
+  sheep.forEach((s) => at.set(`${s.x},${s.y}`, s))
+  const seen = new Set<number>([start.id])
+  const waves: number[][] = [[start.id]]
+  let front = [start]
+  while (front.length) {
+    const next: Sheep[] = []
+    front.forEach((s) =>
+      Object.values(STEP).forEach(([dx, dy]) => {
+        const n = at.get(`${s.x + dx},${s.y + dy}`)
+        if (n && !seen.has(n.id)) {
+          seen.add(n.id)
+          next.push(n)
+        }
+      })
+    )
+    if (next.length) waves.push(next.map((s) => s.id))
+    front = next
+  }
+  return waves
+}
+
+/** un coup du loup : le nouvel état (inchangé s'il bute) et ce qui s'est passé, pour l'animer */
+export function step(state: GameState, dir: Dir): { state: GameState; outcome: Outcome } {
+  const [dx, dy] = STEP[dir]
+  const x = state.wolf.x + dx
+  const y = state.wolf.y + dy
+  if (!inside(x, y)) return { state, outcome: { kind: 'blocked', dir, by: 'edge', at: { x, y } } }
+  if (isWall(x, y)) return { state, outcome: { kind: 'blocked', dir, by: 'wall', at: { x, y } } }
+
+  const target = state.sheep.find((s) => s.x === x && s.y === y)
+  if (!target) {
+    return { state: { ...state, wolf: { x, y }, moves: state.moves + 1 }, outcome: { kind: 'move', dir } }
+  }
+
+  const to = { x: x + dx, y: y + dy }
+  if (!free(to.x, to.y) || state.sheep.some((s) => s.x === to.x && s.y === to.y)) {
+    return { state, outcome: { kind: 'blocked', dir, by: 'sheep', at: { x, y }, sheep: target.id } }
+  }
+
+  const pushed = { ...target, ...to }
+  let sheep = state.sheep.map((s) => (s.id === target.id ? pushed : s))
+  const waves = popWaves(sheep, pushed)
+  const popped = waves.length > 1 ? waves : []
+  if (popped.length) {
+    const gone = new Set(popped.flat())
+    sheep = sheep.filter((s) => !gone.has(s.id))
+  }
+  return {
+    state: { wolf: { x, y }, sheep, moves: state.moves + 1 },
+    outcome: { kind: 'push', dir, sheep: target.id, to, popped },
+  }
+}

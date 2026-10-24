@@ -1,0 +1,396 @@
+@import './variables.scss';
+
+/* ── L'énigme du loup et des moutons (partie loisirs) ──
+   Un écran : la ferme en 3D occupe tout l'écran. Au menu, elle est floutée derrière la carte
+   « Jouer » ; en partie, les compteurs et outils sont en haut à droite, les touches en bas
+   (au doigt, une croix directionnelle). Pause, raté et victoire : des cartes au centre. */
+
+.sheep {
+  --pad-x: clamp(16px, 4vw, 72px);
+
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  scroll-snap-align: start;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    '. hud'
+    '. .'
+    'keys keys';
+  padding: clamp(84px, 12vh, 124px) var(--pad-x) clamp(24px, 5vh, 48px);
+  background: #5fc8ff;
+  color: var(--text);
+  overflow: hidden;
+}
+
+.sheep__stage {
+  position: absolute;
+  inset: 0;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 3px var(--accent);
+  }
+}
+
+.sheep__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sheep__status {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+  font-weight: 700;
+  color: #0a1730;
+}
+
+.sheep__hud,
+.sheep__keys,
+.sheep__pad,
+.sheep__card {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── voile flou (menu principal, pause) ───────── */
+
+.sheep__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: clamp(84px, 12vh, 124px) var(--pad-x) clamp(24px, 5vh, 48px);
+  background: rgb(var(--bg-rgb) / 0.28);
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  animation: sheep-fade 0.35s $ease-out both;
+}
+
+/* ── cartes ───────────────────────────────────── */
+
+.sheep__card {
+  width: min(100%, 420px);
+  padding: clamp(20px, 3vw, 30px);
+  border-radius: 22px;
+  background: rgb(var(--bg-rgb) / 0.9);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.28);
+  text-align: center;
+  animation: sheep-pop 0.4s $ease-out both;
+}
+
+.sheep__menu {
+  width: min(100%, 460px);
+}
+
+.sheep__kicker {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.sheep__title {
+  margin: 0 0 12px;
+  font-size: clamp(2rem, 5.4vh, 3rem);
+  font-weight: 700;
+  font-stretch: 78%;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+
+.sheep__hint,
+.sheep__card-text {
+  margin: 0 0 20px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.sheep__card-title {
+  margin: 0 0 6px;
+  font-size: 1.9rem;
+  font-weight: 700;
+  font-stretch: 78%;
+}
+
+.sheep__actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.sheep__cta,
+.sheep__ghost {
+  padding: 11px 26px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s $ease-out, border-color 0.2s ease;
+}
+
+.sheep__cta {
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.sheep__ghost {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sheep__cta:not(:disabled):hover {
+    transform: scale(1.04);
+  }
+
+  .sheep__ghost:hover {
+    border-color: var(--accent);
+  }
+}
+
+.sheep__menu-keys {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+
+/* message au centre de l'écran (raté, victoire), après les éclatements */
+.sheep__flash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: min(86vw, 380px);
+  transform: translate(-50%, -50%);
+  animation: sheep-flash 0.45s $ease-out both;
+}
+
+.sheep__flash--won {
+  // on laisse les moutons éclater et le loup fêter ça avant d'afficher la carte
+  animation-delay: 2.4s;
+}
+
+/* ── compteur et outils ───────────────────────── */
+
+.sheep__hud {
+  grid-area: hud;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 10px 10px 18px;
+  border-radius: 18px;
+  background: rgb(var(--bg-rgb) / 0.82);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+}
+
+.sheep__counts {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+
+  strong {
+    font-size: 1.35rem;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.sheep__tools {
+  display: flex;
+  gap: 6px;
+}
+
+.sheep__tool {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sheep__tool:not(:disabled):hover {
+    border-color: var(--accent);
+  }
+}
+
+/* ── touches (clavier) ────────────────────────── */
+
+.sheep__keys {
+  grid-area: keys;
+  justify-self: center;
+  align-self: end;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgb(var(--bg-rgb) / 0.78);
+  backdrop-filter: blur(8px);
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.sheep kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  margin: 0 1px;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ── croix directionnelle (au doigt seulement) ── */
+
+.sheep__pad {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .sheep__keys,
+  .sheep__menu-keys {
+    display: none;
+  }
+
+  .sheep__pad {
+    grid-area: keys;
+    justify-self: center;
+    align-self: end;
+    display: grid;
+    grid-template-columns: repeat(3, 60px);
+    grid-template-rows: repeat(3, 52px);
+    grid-template-areas:
+      '. up .'
+      'left . right'
+      '. down .';
+    gap: 4px;
+  }
+
+  .sheep__pad-btn {
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 16px;
+    background: rgb(var(--bg-rgb) / 0.82);
+    color: var(--text);
+    font-size: 1.15rem;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+
+    &:active {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+
+    &--up {
+      grid-area: up;
+    }
+    &--down {
+      grid-area: down;
+    }
+    &--left {
+      grid-area: left;
+    }
+    &--right {
+      grid-area: right;
+    }
+  }
+}
+
+@keyframes sheep-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheep-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+
+@keyframes sheep-flash {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -40%) scale(0.9);
+  }
+}
+
+/* ── tablette et téléphone ────────────────────── */
+
+@media (max-width: 900px) {
+  .sheep {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'hud'
+      '.'
+      'keys';
+  }
+
+  .sheep__hud {
+    justify-self: center;
+  }
+
+  .sheep__hint,
+  .sheep__card-text {
+    font-size: 0.88rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheep__veil,
+  .sheep__card,
+  .sheep__flash {
+    animation-duration: 0.01s;
+  }
+
+  .sheep__cta,
+  .sheep__ghost,
+  .sheep__tool {
+    transition: none;
+  }
+}
