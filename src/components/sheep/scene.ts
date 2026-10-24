@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { Cell, Dir, GameState, Outcome, SIZE, STEP, initialState, isWall } from './level'
+import { Cell, Dir, EXIT_X, GameState, Outcome, STEP, initialState, isLastLevel, isWall, levelSize } from './level'
 import { ToonKit, at } from './toon'
 import { buildSheep, buildWolf, SheepRig, WolfRig } from './models'
-import { buildFarm } from './decor'
+import { buildFarm, Critter, Farm } from './decor'
+import { buildPasture } from './pasture'
+import { Ambience, Sky } from './sky'
 import type { FarmSfx } from './sfx'
 
 /**
@@ -11,11 +13,27 @@ import type { FarmSfx } from './sfx'
  * La logique (level.ts) est instantanée ; ici, on ne fait que la mettre en scène. Un pas du
  * loup dure moins de 0,1 s et un nouveau coup repart de la position affichée : jamais d'attente.
  * Le rendu tourne en continu tant que le bloc est à l'écran (les animaux vivent).
+ *
+ * Chaque niveau est un « écran » : son plateau, sa clôture et son décor, posés dans un même
+ * monde. Le niveau suivant est au nord, au bout du chemin qui s'ouvre derrière la barrière du
+ * passage secret ; on y passe en faisant glisser la caméra d'un écran à l'autre, à la façon
+ * de Link's Awakening, pendant que le ciel change d'ambiance.
  */
+
+/** ce qu'on peut cliquer pour le passage secret */
+export type Hotspot = 'window' | 'door' | 'fence'
+
+/**
+ * Où en est le passage secret (null : rien à cliquer) : la lucarne, puis la porte, puis la
+ * barrière ; « open » : la barrière est ouverte et le chemin tracé.
+ */
+export type SecretStage = 'window' | 'door' | 'fence' | 'open' | null
 
 export interface SheepSceneOptions {
   /** les bruitages, s'ils existent déjà (créés au premier geste du visiteur) */
   sound: () => FarmSfx | null
+  /** clic sur la lucarne, la porte ou la barrière (seulement quand ils sont cliquables) */
+  onPick: (spot: Hotspot) => void
 }
 
 const BOARD_Y = 0.3
@@ -24,13 +42,22 @@ const MOVE = 0.085
 const PUSH = 0.1
 const INFLATE = 0.48
 const WAVE_GAP = 0.14
+/** le chemin du passage secret : ses cases (y = -1 à -PATH) mènent à la case de départ du niveau suivant */
+const PATH = 14
+/** défilement d'un écran à l'autre, et pas du loup qui le traverse tout seul */
+const SLIDE = 1.5
+const WALK_STEP = 0.11
+
+/** l'ambiance de chaque niveau (le dernier sert pour les suivants) */
+const AMBIENCES: Ambience[] = ['day', 'dusk']
+const ambienceOf = (level: number) => AMBIENCES[Math.min(level, AMBIENCES.length - 1)]
 
 const ease = (p: number) => 1 - Math.pow(1 - p, 3)
+const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2)
 const clamp01 = (p: number) => Math.min(1, Math.max(0, p))
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const towards = (from: number, to: number, k: number) => from + wrap(to - from) * k
 const yawOf = (dir: Dir) => Math.atan2(STEP[dir][0], STEP[dir][1])
-const cellToWorld = (c: Cell, out = new THREE.Vector3()) => out.set(c.x - (SIZE - 1) / 2, BOARD_Y, c.y - (SIZE - 1) / 2)
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 
 /** un déplacement d'une case à l'autre, avec un petit saut */
@@ -56,6 +83,10 @@ class Mover {
     this.hop = hop
   }
 
+  get busy() {
+    return this.t0 >= 0
+  }
+
   /** renvoie la hauteur du saut en cours */
   update(now: number) {
     if (this.t0 < 0) return 0
@@ -78,6 +109,9 @@ interface WolfActor {
   bumpDir: THREE.Vector3
   poofT0: number
   cheerT0: number
+  /** traversée d'un écran à l'autre : les cases restantes, et l'heure du prochain pas */
+  walk: THREE.Vector3[]
+  walkAt: number
   blinkT0: number
   blinkAt: number
   lookAt: number
@@ -117,19 +151,65 @@ interface Bit {
   active: boolean
 }
 
+/** une barrière sur gonds, qui pivote d'un angle à un autre */
+interface Swing {
+  obj: THREE.Object3D
+  from: number
+  to: number
+  t0: number
+  dur: number
+  /** bruit de bois à la fin du mouvement */
+  clack: boolean
+}
+
+/** un écran de jeu : plateau, clôture, barrières et décor d'un niveau, posés à `origin` */
+interface Stage {
+  level: number
+  origin: THREE.Vector3
+  hw: number
+  hd: number
+  group: THREE.Group
+  farm: Farm
+  crates: Map<string, THREE.Object3D>
+  /** la barrière du passage secret (au fond), s'il y a un niveau après */
+  gate: THREE.Group | null
+  /** le chemin qui en part, caché tant qu'elle est fermée : une travée par case */
+  path: THREE.Group[]
+  pathT0: number
+  /** la barrière d'entrée (devant), par où arrive le loup du niveau précédent */
+  entry: THREE.Group | null
+  geometries: THREE.BufferGeometry[]
+}
+
 const CONFETTI = ['#ff3d7f', '#ffd21f', '#2ee6ff', '#7cff4f', '#b14dff', '#ff8a1f']
 
 export class SheepScene {
   private renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
-  private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 120)
+  private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 140)
   private camBase = new THREE.Vector3()
+  /** ce que regarde la caméra (le lointain et le soleil le suivent) */
+  private camTarget = new THREE.Vector3()
+  private slide: { from: THREE.Vector3; fromTarget: THREE.Vector3; t0: number } | null = null
   private kit = new ToonKit()
-  private farm: { update: (now: number) => void }
+  private sky: Sky
+  private stage!: Stage
+  /** l'écran qu'on vient de quitter : gardé le temps d'un niveau (on le voit encore au bord) */
+  private previous: Stage | null = null
   private wolf!: WolfActor
   private sheep: SheepActor[] = []
-  private crates = new Map<string, THREE.Object3D>()
+  /** les moutons de l'écran quitté, retirés à la fin du défilement */
+  private leaving: SheepActor[] = []
+  private swings: Swing[] = []
   private wobbles: { obj: THREE.Object3D; t0: number }[] = []
+  private arrow = new THREE.Group()
+  private secret: SecretStage = null
+  /** flèche, curseur et objets cliquables visibles (une fois la bergerie vide) */
+  private guided = false
+  private pickable = new Set<Hotspot>()
+  private pulses: { obj: THREE.Object3D; t0: number }[] = []
+  private raycaster = new THREE.Raycaster()
+  private ndc = new THREE.Vector2()
   private puffs: Bit[] = []
   private confetti: Bit[] = []
   private rings: { obj: THREE.Mesh; t0: number; active: boolean }[] = []
@@ -142,7 +222,6 @@ export class SheepScene {
   private visible = false
   private last = 0
   private resizeObserver: ResizeObserver
-  private sky: THREE.Texture
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   constructor(
@@ -157,14 +236,15 @@ export class SheepScene {
     this.renderer.domElement.className = 'sheep__canvas'
     host.appendChild(this.renderer.domElement)
 
-    this.sky = this.buildSky()
-    this.buildLights()
-    this.farm = buildFarm(this.kit, this.scene)
-    this.buildBoard()
-    // tous les moutons du niveau existent, même ceux déjà éclatés (un retour en arrière les ramène)
-    this.buildActors(initialState())
-    if (state.moves) this.restore(state)
+    this.sky = new Sky(this.scene, this.kit)
+    this.buildWolf()
     this.buildParticles()
+    this.buildArrow()
+    this.loadLevel(state)
+
+    const canvas = this.renderer.domElement
+    canvas.addEventListener('pointermove', this.onPointerMove)
+    canvas.addEventListener('pointerdown', this.onPointerDown)
 
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(host)
@@ -175,66 +255,221 @@ export class SheepScene {
     return performance.now() / 1000
   }
 
-  // ── construction ─────────────────────────────────
-
-  private buildSky() {
-    const canvas = document.createElement('canvas')
-    canvas.width = 2
-    canvas.height = 256
-    const ctx = canvas.getContext('2d')!
-    const g = ctx.createLinearGradient(0, 0, 0, 256)
-    g.addColorStop(0, '#1f8bff')
-    g.addColorStop(0.55, '#5fc8ff')
-    g.addColorStop(1, '#b8f1ff')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, 2, 256)
-    const texture = new THREE.CanvasTexture(canvas)
-    texture.colorSpace = THREE.SRGBColorSpace
-    this.scene.background = texture
-    this.scene.fog = new THREE.Fog('#b8f1ff', 34, 80)
-    return texture
+  /** le centre d'une case d'un écran, en mètres (ligne 0 au fond, côté -z) */
+  private cellOf(stage: Stage, c: Cell, out = new THREE.Vector3()) {
+    return out.set(c.x + 0.5 - stage.hw, BOARD_Y, c.y + 0.5 - stage.hd).add(stage.origin)
   }
 
-  private buildLights() {
-    this.scene.add(new THREE.HemisphereLight('#d6f0ff', '#4f9e2c', 1.5))
-    const sun = new THREE.DirectionalLight('#fff1d0', 2.4)
-    sun.position.set(-7, 13, 8)
-    sun.castShadow = true
-    sun.shadow.mapSize.set(2048, 2048)
-    const cam = sun.shadow.camera
-    cam.left = -13
-    cam.right = 13
-    cam.top = 13
-    cam.bottom = -13
-    cam.near = 1
-    cam.far = 40
-    sun.shadow.bias = -0.0006
-    sun.shadow.normalBias = 0.02
-    this.scene.add(sun)
+  private cell(c: Cell, out = new THREE.Vector3()) {
+    return this.cellOf(this.stage, c, out)
   }
 
-  private buildBoard() {
+  // ── les écrans ───────────────────────────────────
+
+  /**
+   * Installe directement le niveau de `state` (début de partie, retour au menu) : un seul
+   * écran, à l'origine, dans son ambiance ; loup à son départ avec un « pouf », moutons qui
+   * tombent du ciel. Les moutons déjà éclatés dans `state` existent quand même (un retour en
+   * arrière les ramène).
+   */
+  loadLevel(state: GameState) {
+    this.winAt = -1
+    this.slide = null
+    this.swings = []
+    this.wobbles = []
+    this.disposeStage(this.previous)
+    this.previous = null
+    this.disposeStage(this.stage)
+    this.dropSheep(this.leaving)
+    this.leaving = []
+    this.stage = this.buildStage(state.level, new THREE.Vector3())
+    this.setSecret(null)
+    this.sky.set(ambienceOf(state.level))
+
+    this.dropSheep(this.sheep)
+    this.sheep = this.buildSheep(initialState(state.level), this.now + 0.25)
+    if (state.moves) this.restore(state)
+
+    const w = this.wolf
+    w.mover.place(this.cell(state.wolf))
+    w.poofT0 = this.now
+    w.walk = []
+    w.cheerT0 = -10
+    w.yaw = w.yawTarget = 0
+    this.resize()
+  }
+
+  /**
+   * Le loup est au bout du chemin : le niveau suivant se construit au nord, sa barrière
+   * d'entrée ouverte ; la caméra glisse d'un écran à l'autre pendant que le loup finit le
+   * chemin tout seul jusqu'à son point de départ, puis la barrière se referme derrière lui.
+   */
+  travel(next: GameState) {
+    const now = this.now
+    const from = this.stage
+    // la case de départ du niveau suivant prolonge le chemin, une case après sa dernière
+    const startAt = this.cellOf(from, { x: EXIT_X, y: -PATH - 1 })
+    const { width, height } = levelSize(next.level)
+    const origin = startAt.clone().sub(new THREE.Vector3(next.wolf.x + 0.5 - width / 2, BOARD_Y, next.wolf.y + 0.5 - height / 2))
+    this.disposeStage(this.previous)
+    this.previous = from
+    this.stage = this.buildStage(next.level, origin, next.wolf.x)
+    this.setSecret(null, false)
+
+    this.dropSheep(this.leaving)
+    this.leaving = this.sheep
+    this.sheep = this.buildSheep(next, now + SLIDE * 0.8)
+
+    // le loup finit le chemin, case par case
+    const w = this.wolf
+    const fromY = Math.round(w.mover.to.z - from.origin.z - 0.5 + from.hd)
+    w.walk = []
+    for (let y = fromY - 1; y >= -PATH - 1; y--) w.walk.push(this.cellOf(from, { x: EXIT_X, y }))
+    w.walkAt = now + 0.05
+    w.yawTarget = Math.PI
+    w.lastInput = now
+
+    this.slide = { from: this.camBase.clone(), fromTarget: this.camTarget.clone(), t0: now }
+    this.sky.fadeTo(ambienceOf(next.level))
+    this.frame3d()
+  }
+
+  private buildStage(level: number, origin: THREE.Vector3, entryX?: number): Stage {
+    const { width, height } = levelSize(level)
+    const group = new THREE.Group()
+    group.position.copy(origin)
+    this.scene.add(group)
+    const stage: Stage = {
+      level,
+      origin: origin.clone(),
+      hw: width / 2,
+      hd: height / 2,
+      group,
+      farm: null as unknown as Farm,
+      crates: new Map(),
+      gate: null,
+      path: [],
+      pathT0: -1,
+      entry: null,
+      geometries: [],
+    }
+    this.buildBoard(stage, entryX)
+    const pathX = EXIT_X + 0.5 - stage.hw
+    stage.farm =
+      level === 0
+        ? buildFarm(this.kit, stage.hw, stage.hd, pathX)
+        : buildPasture(this.kit, stage.hw, stage.hd, entryX === undefined ? 0 : entryX + 0.5 - stage.hw)
+    group.add(stage.farm.group)
+    return stage
+  }
+
+  private disposeStage(stage: Stage | null | undefined) {
+    if (!stage) return
+    stage.farm.dispose()
+    stage.group.removeFromParent()
+    stage.geometries.forEach((g) => g.dispose())
+  }
+
+  private buildBoard(stage: Stage, entryX?: number) {
     const kit = this.kit
+    const g = stage.group
+    const width = stage.hw * 2
+    const height = stage.hd * 2
     // socle de terre, damier d'herbe, caisses à croisillon
-    this.scene.add(at(kit.mesh(kit.box(SIZE + 0.7, 0.26, SIZE + 0.7, 0.1), '#a85a22', 0.035), 0, 0.13, 0))
+    g.add(at(kit.mesh(kit.box(width + 0.7, 0.26, height + 0.7, 0.1), '#a85a22', 0.035), 0, 0.13, 0))
     const planks = this.plankGeometry()
-    const p = new THREE.Vector3()
-    for (let y = 0; y < SIZE; y++) {
-      for (let x = 0; x < SIZE; x++) {
-        cellToWorld({ x, y }, p)
-        const wall = isWall(x, y)
+    stage.geometries.push(planks)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const px = x + 0.5 - stage.hw
+        const pz = y + 0.5 - stage.hd
+        const wall = isWall(stage.level, x, y)
         const color = wall ? '#6e3814' : (x + y) % 2 ? '#4fcf38' : '#7ee84a'
-        const tile = at(kit.mesh(kit.box(0.97, 0.08, 0.97, 0.02), color, 0), p.x, BOARD_Y - 0.04, p.z)
+        const tile = at(kit.mesh(kit.box(0.97, 0.08, 0.97, 0.02), color, 0), px, BOARD_Y - 0.04, pz)
         tile.castShadow = false
-        this.scene.add(tile)
+        g.add(tile)
         if (wall) {
-          const crate = at(new THREE.Group(), p.x, BOARD_Y, p.z)
+          const crate = at(new THREE.Group(), px, BOARD_Y, pz)
           crate.add(at(kit.mesh(kit.box(0.84, 0.6, 0.84, 0.05), '#e0892e', 0.025), 0, 0.3, 0))
           crate.add(at(kit.mesh(planks, '#8a4513', 0), 0, 0.3, 0))
-          this.scene.add(crate)
-          this.crates.set(`${x},${y}`, crate)
+          g.add(crate)
+          stage.crates.set(`${x},${y}`, crate)
         }
       }
+    }
+    this.buildFence(stage, !isLastLevel(stage.level), entryX)
+  }
+
+  /**
+   * La clôture autour du plateau, un poteau à chaque bord de case. Au fond, s'il y a un niveau
+   * après, la travée au-dessus de la 4e colonne est une barrière sur gonds (le passage secret),
+   * à l'identique des autres, avec son chemin caché ; devant, si on arrive d'un niveau
+   * précédent, la travée de la colonne d'arrivée est une barrière d'entrée, ouverte.
+   */
+  private buildFence(stage: Stage, withGate: boolean, entryX?: number) {
+    const kit = this.kit
+    const g = stage.group
+    const { hw, hd } = stage
+    const fx = hw + 0.75
+    const fz = hd + 0.75
+    const post = (parent: THREE.Object3D, x: number, z: number) => parent.add(at(kit.mesh(kit.box(0.16, 0.72, 0.16, 0.04), '#f2a54a', 0.02), x, 0.36, z))
+    const rails = (parent: THREE.Object3D, length: number, x: number, z: number, ry: number) =>
+      [0.32, 0.56].forEach((y) => {
+        const rail = at(kit.mesh(kit.box(length, 0.09, 0.07, 0.03), '#ffbf6b', 0.016), x, y, z)
+        rail.rotation.y = ry
+        parent.add(rail)
+      })
+    const hinged = (x: number, z: number) => {
+      const gate = at(new THREE.Group(), x, 0, z)
+      rails(gate, 1, 0.5, 0, 0)
+      const brace = at(kit.mesh(kit.box(1.02, 0.07, 0.06, 0.02), '#ffbf6b', 0.014), 0.5, 0.44, 0)
+      brace.rotation.z = Math.atan2(0.24, 0.9)
+      gate.add(brace)
+      g.add(gate)
+      return gate
+    }
+    /** une rangée de travées (fond ou devant), sauf celle de la barrière */
+    const row = (z: number, skip: number | null) => {
+      const ends: [number, number][] = [[-fx, -hw]]
+      for (let k = 0; k < hw * 2; k++) ends.push([k - hw, k + 1 - hw])
+      ends.push([hw, fx])
+      ends.forEach(([a, b]) => {
+        if (a !== skip) rails(g, b - a + 0.04, (a + b) / 2, z, 0)
+      })
+    }
+
+    // côtés : longues lisses ; poteaux aux coins et à chaque bord de case
+    ;[-fx, fx].forEach((x) => rails(g, fz * 2 + 0.1, x, 0, Math.PI / 2))
+    const xs = [-fx, fx]
+    for (let k = 0; k <= hw * 2; k++) xs.push(k - hw)
+    xs.forEach((x) => [-fz, fz].forEach((z) => post(g, x, z)))
+    for (let k = 0; k <= hd * 2; k++) [-fx, fx].forEach((x) => post(g, x, k - hd))
+
+    const gateLeft = withGate ? EXIT_X - hw : null
+    row(-fz, gateLeft)
+    const entryLeft = entryX === undefined ? null : entryX - hw
+    row(fz, entryLeft)
+
+    if (gateLeft !== null) {
+      stage.gate = hinged(gateLeft, -fz)
+      // le chemin : une chaussée de terre clôturée, une travée par case, cachée pour l'instant
+      for (let k = 1; k <= PATH; k++) {
+        const z = -hd + 0.5 - k
+        const span = at(new THREE.Group(), gateLeft + 0.5, 0, z)
+        span.add(at(kit.mesh(kit.box(1, 0.3, 1.02, 0.04), '#c98a4a', 0.02), 0, 0.15, 0))
+        ;[-0.62, 0.62].forEach((x) => {
+          post(span, x, 0.5)
+          rails(span, 1.04, x, 0, Math.PI / 2)
+        })
+        span.visible = false
+        g.add(span)
+        stage.path.push(span)
+      }
+    }
+    if (entryLeft !== null) {
+      // ouverte vers le sud : le loup arrive par là, elle se referme derrière lui
+      stage.entry = hinged(entryLeft, fz)
+      stage.entry.rotation.y = -1.9
     }
   }
 
@@ -260,7 +495,7 @@ export class SheepScene {
     return merged
   }
 
-  private buildActors(state: GameState) {
+  private buildWolf() {
     const now = this.now
     const wolf = buildWolf(this.kit)
     this.scene.add(wolf.root)
@@ -276,23 +511,29 @@ export class SheepScene {
       bumpDir: new THREE.Vector3(),
       poofT0: now,
       cheerT0: -10,
+      walk: [],
+      walkAt: 0,
       blinkT0: -10,
       blinkAt: now + 2,
       lookAt: now + 1,
       lookYaw: 0,
     }
-    this.wolf.mover.place(cellToWorld(state.wolf))
+  }
 
+  /** les moutons d'un niveau (tous, même ceux déjà éclatés), qui tombent du ciel à partir de `t0` */
+  private buildSheep(state: GameState, t0: number) {
+    const now = this.now
+    const sheep: SheepActor[] = []
     state.sheep.forEach((s, i) => {
       const rig = buildSheep(this.kit)
       this.scene.add(rig.root)
+      rig.root.visible = false
       const actor: SheepActor = {
         id: s.id,
         rig,
         mover: new Mover(),
-        // arrivée en cascade quand le bloc s'affiche
         mode: 'spawn',
-        t0: now + 0.25 + i * 0.07,
+        t0: t0 + i * 0.06,
         phase: Math.random() * 10,
         yaw: rnd(-0.4, 0.4),
         yawTarget: 0,
@@ -307,8 +548,16 @@ export class SheepScene {
         bleatLen: 0.5,
         bleatAt: now + rnd(2, 12),
       }
-      actor.mover.place(cellToWorld(s))
-      this.sheep[s.id] = actor
+      actor.mover.place(this.cell(s))
+      sheep[s.id] = actor
+    })
+    return sheep
+  }
+
+  private dropSheep(list: SheepActor[]) {
+    list.forEach((a) => {
+      a.rig.root.removeFromParent()
+      a.rig.wool.dispose()
     })
   }
 
@@ -336,7 +585,30 @@ export class SheepScene {
     }
   }
 
+  /** une grosse flèche rouge qui pointe vers le bas, pour guider le passage secret */
+  private buildArrow() {
+    const red = '#ff1f3d'
+    const shaft = at(this.kit.mesh(this.kit.cylinder(0.09, 0.09, 0.55, 14), red, 0.03), 0, 0.55, 0)
+    const head = at(this.kit.mesh(this.kit.cone(0.26, 0.42, 18), red, 0.035), 0, 0.12, 0)
+    head.rotation.x = Math.PI
+    this.arrow.add(shaft, head)
+    this.arrow.visible = false
+    this.scene.add(this.arrow)
+  }
+
   // ── cadrage ──────────────────────────────────────
+
+  /** où se met la caméra pour un écran : le plateau et sa clôture entiers, vus de trois quarts */
+  private framing(stage: Stage, position: THREE.Vector3, target: THREE.Vector3) {
+    target.copy(stage.origin).add(new THREE.Vector3(0, BOARD_Y, 0.2))
+    const dir = new THREE.Vector3(0, 0.95, 1).normalize()
+    const vfov = (this.camera.fov * Math.PI) / 180
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect)
+    // en portrait, la clôture peut frôler les bords ; sinon on garde la grange dans le champ
+    const halfW = stage.hw + (this.camera.aspect < 0.8 ? 1 : 2.6)
+    const dist = Math.max(halfW / Math.tan(hfov / 2), (stage.hd + 2.6) / Math.tan(vfov / 2))
+    position.copy(target).addScaledVector(dir, dist)
+  }
 
   private resize() {
     const w = this.host.clientWidth
@@ -344,21 +616,15 @@ export class SheepScene {
     if (!w || !h) return
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
-    // le plateau et sa clôture entiers à l'écran, vus de trois quarts, avec de la ferme autour ;
-    // un peu sous le centre, pour laisser le haut de l'écran au titre et aux compteurs
-    const target = new THREE.Vector3(0, BOARD_Y, 0.2)
-    const dir = new THREE.Vector3(0, 0.95, 1).normalize()
-    const vfov = (this.camera.fov * Math.PI) / 180
-    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect)
-    // en portrait, la clôture peut frôler les bords : le plateau gagne en taille
-    const halfW = this.camera.aspect < 0.8 ? 4.5 : 5.2
-    const dist = Math.max(halfW / Math.tan(hfov / 2), 5.3 / Math.tan(vfov / 2))
-    this.camBase.copy(target).addScaledVector(dir, dist)
-    this.camera.position.copy(this.camBase)
-    this.camera.lookAt(target)
+    // un peu sous le centre, pour laisser le haut de l'écran aux compteurs
     this.camera.setViewOffset(w, h, 0, -0.07 * h, w, h)
     this.camera.updateProjectionMatrix()
-    if (!this.raf) this.renderer.render(this.scene, this.camera)
+    if (!this.slide) {
+      this.framing(this.stage, this.camBase, this.camTarget)
+      this.camera.position.copy(this.camBase)
+      this.camera.lookAt(this.camTarget)
+    }
+    if (!this.raf) this.frame3d()
   }
 
   setVisible(visible: boolean) {
@@ -384,7 +650,7 @@ export class SheepScene {
       length,
       volume: opts.volume,
       delay: opts.delay,
-      pan: a.mover.to.x / 4.5,
+      pan: (a.mover.to.x - this.stage.origin.x) / (this.stage.hw + 1),
     })
   }
 
@@ -403,7 +669,7 @@ export class SheepScene {
       w.bumpDir.set(STEP[outcome.dir][0], 0, STEP[outcome.dir][1])
       sfx?.bump()
       if (outcome.by === 'wall') {
-        const crate = this.crates.get(`${outcome.at.x},${outcome.at.y}`)
+        const crate = this.stage.crates.get(`${outcome.at.x},${outcome.at.y}`)
         if (crate) this.wobbles.push({ obj: crate, t0: now })
       } else if (outcome.sheep !== undefined) {
         // le mouton coincé proteste
@@ -414,12 +680,12 @@ export class SheepScene {
       return
     }
 
-    w.mover.go(cellToWorld(state.wolf), now, MOVE, 0.13)
+    w.mover.go(this.cell(state.wolf), now, MOVE, 0.13)
     w.moveT0 = now
-    if (outcome.kind === 'move') {
+    if (outcome.kind === 'move' || outcome.kind === 'exit') {
       sfx?.step()
       // le loup arrive tout contre un mouton : souvent, il bêle de peur
-      const wolfAt = cellToWorld(state.wolf)
+      const wolfAt = this.cell(state.wolf)
       const scared = this.sheep.find((s) => s.mode === 'idle' && s.mover.to.distanceTo(wolfAt) < 1.05)
       if (scared && now - scared.bleatT0 > 1.2 && Math.random() < 0.65) this.bleat(scared, { pitch: 1.3, length: rnd(0.25, 0.4), delay: 0.04 })
       return
@@ -428,7 +694,7 @@ export class SheepScene {
     // poussée : le mouton glisse d'une case et se retourne, outré, vers le loup
     w.pushT0 = now
     const pushed = this.sheep[outcome.sheep]
-    pushed.mover.go(cellToWorld(outcome.to), now, PUSH, 0.07)
+    pushed.mover.go(this.cell(outcome.to), now, PUSH, 0.07)
     pushed.yawTarget = yawOf(outcome.dir) + Math.PI
     pushed.reactT0 = now
     sfx?.push()
@@ -456,7 +722,7 @@ export class SheepScene {
     const w = this.wolf
     w.lastInput = now
     w.cheerT0 = -10
-    const target = cellToWorld(state.wolf)
+    const target = this.cell(state.wolf)
     const d = w.mover.to.distanceTo(target)
     if (d > 1.01) {
       w.mover.place(target)
@@ -475,7 +741,7 @@ export class SheepScene {
         a.rig.root.visible = false
         return
       }
-      const to = cellToWorld(s)
+      const to = this.cell(s)
       if (a.mode === 'gone' || a.mode === 'inflate') {
         a.mover.place(to)
         a.mode = 'spawn'
@@ -496,10 +762,148 @@ export class SheepScene {
     r.wool.color.set('#ffffff')
   }
 
+  // ── le passage secret ────────────────────────────
+
+  private spot(name: Hotspot): THREE.Object3D | null {
+    const s = this.stage
+    return name === 'window' ? s.farm.window ?? null : name === 'door' ? s.farm.door ?? null : s.gate
+  }
+
+  /**
+   * L'étape du passage secret. `guided` (bergerie vide) : la flèche rouge la montre et le
+   * curseur « main » apparaît ; sinon, les clics comptent quand même, sans rien montrer.
+   */
+  setSecret(stage: SecretStage, guided = this.guided) {
+    const s = this.stage
+    const can = !!(s.gate && s.farm.window && s.farm.door)
+    this.secret = can ? stage : null
+    this.guided = guided
+    this.pickable = new Set<Hotspot>(
+      !can ? [] : stage === 'window' || stage === 'door' ? ['window', 'door'] : stage === 'fence' ? ['window', 'door', 'fence'] : []
+    )
+    this.arrow.visible = can && guided && stage !== null
+    if (s.gate) {
+      const open = stage === 'open'
+      const target = open ? 1.75 : 0
+      if (Math.abs(s.gate.rotation.y - target) > 0.01) {
+        if (open) {
+          this.swings.push({ obj: s.gate, from: s.gate.rotation.y, to: target, t0: this.now, dur: 0.7, clack: false })
+          s.pathT0 = this.now + 0.25
+        } else {
+          s.gate.rotation.y = 0
+          s.pathT0 = -1
+          s.path.forEach((p) => (p.visible = false))
+        }
+      }
+    }
+    this.renderer.domElement.style.cursor = ''
+  }
+
+  private updateSecret(now: number) {
+    // les barrières qui pivotent
+    this.swings = this.swings.filter((sw) => {
+      const p = clamp01((now - sw.t0) / sw.dur)
+      sw.obj.rotation.y = sw.from + (sw.to - sw.from) * (sw.clack ? p * p : ease(p))
+      if (p >= 1 && sw.clack) this.opts.sound()?.wood(0.7)
+      return p < 1
+    })
+    // le chemin se trace, travée après travée, en sortant de terre
+    const s = this.stage
+    if (s.pathT0 > 0) {
+      s.path.forEach((span, k) => {
+        const p = clamp01((now - s.pathT0 - k * 0.07) / 0.3)
+        span.visible = p > 0
+        span.scale.set(1, Math.max(0.001, p < 1 ? Math.sin(p * Math.PI * 0.75) / Math.sin(Math.PI * 0.75) : 1), 1)
+      })
+    }
+    this.pulses = this.pulses.filter(({ obj, t0 }) => {
+      const p = (now - t0) / 0.45
+      if (p >= 1) {
+        obj.scale.setScalar(1)
+        return false
+      }
+      obj.scale.setScalar(1 + Math.sin(p * Math.PI * 3) * (1 - p) * 0.28)
+      return true
+    })
+    if (!this.arrow.visible || !this.secret) return
+    // la flèche flotte au-dessus de sa cible, pointe en bas, et tourne sur elle-même
+    const p = new THREE.Vector3()
+    const q = new THREE.Quaternion()
+    const spin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), now * 2.2)
+    if (this.secret === 'open' || this.secret === 'fence') {
+      p.set(EXIT_X + 0.5 - s.hw, 1.25, -s.hd - 0.75).add(s.origin)
+    } else if (this.secret === 'window') {
+      s.farm.window?.localToWorld(p.set(0, 0.3, 0.25))
+    } else if (s.farm.door) {
+      // la porte est juste sous la lucarne : la flèche arrive en biais par la droite et pointe
+      // le milieu de la porte, sans cacher la lucarne
+      s.farm.door.getWorldQuaternion(q)
+      q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.7))
+      s.farm.door.localToWorld(p.set(0.3, 0.2, 0.3))
+    }
+    // elle flotte le long de son axe, et tourne sur elle-même
+    const bob = this.reduced ? 0 : Math.abs(Math.sin(now * 4)) * 0.22
+    p.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(q), bob)
+    this.arrow.position.copy(p)
+    this.arrow.quaternion.copy(q).multiply(spin)
+    this.arrow.scale.setScalar(1.6)
+  }
+
+  /** ce qu'il y a de cliquable sous le pointeur : un objet du passage secret, ou un animal */
+  private pickAt(e: PointerEvent): { spot: Hotspot } | { critter: Critter } | null {
+    const rect = this.renderer.domElement.getBoundingClientRect()
+    this.ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1)
+    this.raycaster.setFromCamera(this.ndc, this.camera)
+    let best = Infinity
+    let found: { spot: Hotspot } | { critter: Critter } | null = null
+    this.pickable.forEach((name) => {
+      const obj = this.spot(name)
+      const hit = obj && this.raycaster.intersectObject(obj, true)[0]
+      if (hit && hit.distance < best) {
+        best = hit.distance
+        found = { spot: name }
+      }
+    })
+    this.stage.farm.critters.forEach((critter) => {
+      const hit = this.raycaster.intersectObject(critter.root, true)[0]
+      if (hit && hit.distance < best) {
+        best = hit.distance
+        found = { critter }
+      }
+    })
+    return found
+  }
+
+  private onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse' || this.slide) return
+    // le curseur « main » sur les animaux, et sur le passage secret seulement une fois révélé
+    const hit = this.pickAt(e)
+    const show = !!hit && ('critter' in hit || this.guided)
+    this.renderer.domElement.style.cursor = show ? 'pointer' : ''
+  }
+
+  private onPointerDown = (e: PointerEvent) => {
+    if (this.slide) return
+    const hit = this.pickAt(e)
+    if (!hit) return
+    if ('critter' in hit) {
+      hit.critter.poke(this.now)
+      this.opts.sound()?.moo(hit.critter.voice)
+      return
+    }
+    const obj = this.spot(hit.spot)
+    if (obj) this.pulses.push({ obj, t0: this.now })
+    this.opts.onPick(hit.spot)
+  }
+
   // ── animation ────────────────────────────────────
 
   private frame = () => {
     this.raf = requestAnimationFrame(this.frame)
+    this.frame3d()
+  }
+
+  private frame3d() {
     const now = this.now
     const dt = Math.min(0.05, now - this.last)
     this.last = now
@@ -509,12 +913,16 @@ export class SheepScene {
     const sfx = this.opts.sound()
     if (sfx && !sfx.hasAmbience) sfx.setAmbience(true)
 
-    this.farm.update(now)
+    this.updateSlide(now)
+    this.stage.farm.update(now)
+    if (this.slide) this.previous?.farm.update(now)
     this.updateWolf(now, dt)
     this.sheep.forEach((s) => this.updateSheep(s, now, dt))
     this.updateWobbles(now)
+    this.updateSecret(now)
     this.updateParticles(now, dt)
     if (this.winAt > 0 && now >= this.winAt) this.celebrate(now)
+    this.sky.follow(this.camTarget, now)
 
     // secousse de caméra à chaque éclatement
     const k = 1 - clamp01((now - this.shakeT0) / 0.35)
@@ -524,7 +932,28 @@ export class SheepScene {
       this.camera.position.x += rnd(-a, a)
       this.camera.position.y += rnd(-a, a)
     }
+    this.camera.lookAt(this.camTarget)
     this.renderer.render(this.scene, this.camera)
+  }
+
+  /** défilement d'un écran à l'autre : la caméra glisse, le ciel change d'ambiance */
+  private updateSlide(now: number) {
+    if (!this.slide) return
+    const p = clamp01((now - this.slide.t0) / SLIDE)
+    const to = new THREE.Vector3()
+    const toTarget = new THREE.Vector3()
+    this.framing(this.stage, to, toTarget)
+    const e = easeInOut(p)
+    this.camBase.lerpVectors(this.slide.from, to, e)
+    this.camTarget.lerpVectors(this.slide.fromTarget, toTarget, e)
+    this.sky.progress(p)
+    if (p >= 1) {
+      this.slide = null
+      this.dropSheep(this.leaving)
+      this.leaving = []
+      // l'écran quitté est hors champ : son décor s'en va (on garde le bout de chemin)
+      this.previous?.farm.dispose()
+    }
   }
 
   private blink(now: number, actor: { blinkT0: number; blinkAt: number }) {
@@ -538,6 +967,21 @@ export class SheepScene {
   private updateWolf(now: number, dt: number) {
     const w = this.wolf
     const r = w.rig
+    // traversée : un pas après l'autre jusqu'au départ du niveau suivant, puis la barrière se ferme
+    if (w.walk.length && now >= w.walkAt && !w.mover.busy) {
+      const next = w.walk.shift()!
+      w.mover.go(next, now, WALK_STEP * 0.85, 0.13)
+      w.moveT0 = now
+      w.lastInput = now
+      w.walkAt = now + WALK_STEP
+      if (!w.walk.length) {
+        this.opts.sound()?.step()
+        const entry = this.stage.entry
+        if (entry) this.swings.push({ obj: entry, from: entry.rotation.y, to: 0, t0: now + 0.35, dur: 0.45, clack: true })
+      } else if (w.walk.length % 2) {
+        this.opts.sound()?.step()
+      }
+    }
     const lift = w.mover.update(now)
     const pos = w.mover.pos
     let x = pos.x
@@ -826,8 +1270,9 @@ export class SheepScene {
     this.winAt = -1
     this.wolf.cheerT0 = now
     this.wolf.yawTarget = 0
+    const { hw, hd, origin } = this.stage
     for (let i = 0; i < 120; i++) {
-      const from = new THREE.Vector3(rnd(-4, 4), rnd(5, 8), rnd(-4, 4))
+      const from = new THREE.Vector3(rnd(-hw - 0.5, hw + 0.5), rnd(5, 8), rnd(-hd - 0.5, hd + 0.5)).add(origin)
       this.spawn(this.confetti, from, new THREE.Vector3(rnd(-0.6, 0.6), rnd(-0.5, 0.5), rnd(-0.6, 0.6)), rnd(2.4, 3.6), 1)
     }
     this.opts.sound()?.win()
@@ -838,6 +1283,10 @@ export class SheepScene {
     this.raf = 0
     this.opts.sound()?.setAmbience(false)
     this.resizeObserver.disconnect()
+    this.renderer.domElement.removeEventListener('pointermove', this.onPointerMove)
+    this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown)
+    this.disposeStage(this.previous)
+    this.disposeStage(this.stage)
     const geometries = new Set<THREE.BufferGeometry>()
     const materials = new Set<THREE.Material>()
     this.scene.traverse((o) => {
@@ -848,8 +1297,8 @@ export class SheepScene {
     })
     geometries.forEach((g) => g.dispose())
     materials.forEach((m) => m.dispose())
-    this.kit.dispose()
     this.sky.dispose()
+    this.kit.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
     this.renderer.domElement.remove()

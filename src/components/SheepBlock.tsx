@@ -11,9 +11,9 @@ import {
   faVolumeHigh,
   faVolumeXmark,
 } from '@fortawesome/free-solid-svg-icons'
-import { Dir, GameState, initialState, step } from './sheep/level'
+import { Dir, GameState, initialState, isLastLevel, step } from './sheep/level'
 import type { FarmSfx } from './sheep/sfx'
-import type { SheepScene } from './sheep/scene'
+import type { Hotspot, SecretStage, SheepScene } from './sheep/scene'
 import { dropFocus, takeFocus } from './useScreenFocus'
 import './SheepBlock.scss'
 
@@ -47,14 +47,24 @@ const LEAVE_SLACK = 32
 /** touches qui font défiler la page : bloquées pendant la partie */
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'Space'])
 
+/** fin de niveau : on laisse les moutons éclater et le loup fêter ça avant de montrer la flèche */
+const SECRET_AFTER = 2400
+/** bout du chemin : l'écran défile vers le niveau suivant, le loup y entre, la barrière se ferme */
+const TRAVEL_MS = 2200
+
 /**
  * - menu : l'écran d'accueil du jeu, sur la ferme floutée. La page défile normalement.
  * - playing : la partie. Le clavier et la page sont au jeu ; Échap ouvre la pause.
  * - paused : continuer, ou quitter (retour au menu).
  * - over : il reste un mouton seul, impossible de finir : on recommence tout seul.
- * - won : bergerie vide.
+ * - secret : bergerie vide, il y a un niveau après. Les flèches rouges guident la combinaison
+ *   (3 clics sur la lucarne, 1 sur la porte, puis la barrière) ; le loup se déplace encore,
+ *   pour prendre le chemin une fois la barrière ouverte. (Qui connaît la combinaison peut la
+ *   faire sans finir le niveau : rien ne la montre, seuls des bruits de bois répondent.)
+ * - travel : le loup est au bout du chemin, l'écran défile vers le niveau suivant.
+ * - won : bergerie vide au dernier niveau.
  */
-type Phase = 'menu' | 'playing' | 'paused' | 'over' | 'won'
+type Phase = 'menu' | 'playing' | 'paused' | 'over' | 'secret' | 'travel' | 'won'
 
 /**
  * Partie loisirs : une énigme en 3D. On joue le loup, on pousse les moutons sur l'herbe ; deux
@@ -72,6 +82,15 @@ function SheepBlock() {
   // l'état de référence est dans des refs : les touches s'enchaînent plus vite que les rendus
   const gameRef = useRef<GameState>(initialState())
   const phaseRef = useRef<Phase>('menu')
+  /** la phase à retrouver en sortant de la pause */
+  const beforePause = useRef<Phase>('playing')
+  /** le niveau affiché par la scène 3D (le changer la reconstruit) */
+  const shownLevel = useRef(0)
+  /** combinaison du passage secret : étape en cours et clics sur la lucarne */
+  const secretRef = useRef<SecretStage>('window')
+  /** la bergerie est vide : flèches, curseur et sons de validation */
+  const guided = useRef(false)
+  const windowHits = useRef(0)
   const history = useRef<GameState[]>([])
   const timers = useRef<number[]>([])
   /** le bloc remplit l'écran : on est dessus */
@@ -114,27 +133,49 @@ function SheepBlock() {
 
   const later = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms))
 
-  /** remet le plateau au départ (les moutons retombent du ciel) */
-  const restart = useCallback(() => {
+  const showSecret = (stage: SecretStage) => {
+    secretRef.current = stage
+    sceneRef.current?.setSecret(stage, guided.current)
+  }
+
+  /** la combinaison repart de zéro, en silence (rien ne la montre tant que la bergerie n'est pas vide) */
+  const hideSecret = () => {
+    windowHits.current = 0
+    guided.current = false
+    showSecret('window')
+  }
+
+  /** remet un niveau au départ (par défaut le niveau en cours) : moutons qui retombent du ciel, passage refermé */
+  const restart = useCallback((level = gameRef.current.level) => {
     clearTimers()
     history.current = []
-    const fresh = initialState()
+    const fresh = initialState(level)
     commit(fresh)
-    sceneRef.current?.restore(fresh)
+    const scene = sceneRef.current
+    if (scene) {
+      if (shownLevel.current !== level) {
+        shownLevel.current = level
+        scene.loadLevel(fresh)
+      } else {
+        scene.setSecret(null)
+        scene.restore(fresh)
+      }
+    }
+    hideSecret()
   }, [])
 
   const start = () => {
     sound()
-    restart()
+    restart(0)
     setPhase('playing')
     // le bloc bien calé à l'écran pendant la partie
     sectionRef.current?.scrollIntoView({ block: 'start' })
   }
 
-  /** retour au menu : la partie est abandonnée */
+  /** retour au menu : la partie est abandonnée, on repartira du premier niveau */
   const quit = useCallback(() => {
     if (phaseRef.current === 'menu') return
-    restart()
+    restart(0)
     setPhase('menu')
   }, [restart])
   const quitRef = useRef(quit)
@@ -142,7 +183,8 @@ function SheepBlock() {
 
   const move = useCallback(
     (dir: Dir) => {
-      if (phaseRef.current !== 'playing') return
+      const p = phaseRef.current
+      if (p !== 'playing' && p !== 'secret') return
       const current = gameRef.current
       sound()
       const { state, outcome } = step(current, dir)
@@ -152,7 +194,36 @@ function SheepBlock() {
         commit(state)
       }
       sceneRef.current?.play(state, outcome)
-      if (state.sheep.length === 0) setPhase('won')
+
+      if (outcome.kind === 'exit') {
+        // au bout du chemin : l'écran défile vers le niveau suivant, le loup va à son point de départ
+        clearTimers()
+        const next = initialState(state.level + 1)
+        history.current = []
+        commit(next)
+        shownLevel.current = next.level
+        setPhase('travel')
+        sfxRef.current?.whoosh()
+        sceneRef.current?.travel(next)
+        later(TRAVEL_MS, () => {
+          hideSecret()
+          setPhase('playing')
+        })
+        return
+      }
+      if (p !== 'playing') return
+      if (state.sheep.length === 0) {
+        if (isLastLevel(state.level)) {
+          setPhase('won')
+        } else {
+          // la combinaison se révèle là où on en est (flèche, curseur), après la fête
+          setPhase('secret')
+          later(SECRET_AFTER, () => {
+            guided.current = true
+            showSecret(secretRef.current ?? 'window')
+          })
+        }
+      }
       if (state.sheep.length === 1) {
         // un mouton seul ne pourra jamais éclater : partie perdue, on recommence tout seul
         setPhase('over')
@@ -165,21 +236,73 @@ function SheepBlock() {
     [sound, restart]
   )
 
+  /**
+   * Un clic sur la lucarne, la porte ou la barrière (cette dernière seulement après les deux
+   * autres). La bonne suite : lucarne × 3, porte × 1, puis la barrière, qui s'ouvre et trace le
+   * chemin. Une erreur remet la combinaison à zéro. Bergerie vide : tintements, toc toc et
+   * « bzzz » ; sinon, rien que des bruits de bois, qui ne trahissent rien.
+   */
+  const pick = useCallback(
+    (spot: Hotspot) => {
+      const p = phaseRef.current
+      if (p !== 'playing' && p !== 'secret') return
+      const sfx = sound()
+      const loud = guided.current
+      const stage = secretRef.current
+      if (stage === 'window' && spot === 'window') {
+        windowHits.current += 1
+        if (loud) sfx?.chime(windowHits.current)
+        else sfx?.wood()
+        if (windowHits.current === 3) showSecret('door')
+      } else if (stage === 'door' && spot === 'door') {
+        if (loud) {
+          sfx?.knock()
+          sfx?.unlock()
+        } else sfx?.wood()
+        showSecret('fence')
+      } else if (stage === 'fence' && spot === 'fence') {
+        sfx?.creak()
+        showSecret('open')
+        commit({ ...gameRef.current, exitOpen: true })
+      } else {
+        windowHits.current = 0
+        if (loud) sfx?.wrong()
+        else sfx?.wood()
+        showSecret('window')
+      }
+    },
+    [sound]
+  )
+  const pickRef = useRef(pick)
+  pickRef.current = pick
+
   const undo = useCallback(() => {
     if (phaseRef.current !== 'playing') return
     const previous = history.current.pop()
     if (!previous) return
     sound()?.undo()
-    commit(previous)
-    sceneRef.current?.restore(previous)
+    // la barrière reste comme elle est : l'ouvrir n'est pas un pas
+    const back = { ...previous, exitOpen: gameRef.current.exitOpen }
+    commit(back)
+    sceneRef.current?.restore(back)
   }, [sound])
 
   const reset = () => {
-    if (phaseRef.current !== 'playing' && phaseRef.current !== 'won') return
+    const p = phaseRef.current
+    if (p !== 'playing' && p !== 'won' && p !== 'secret') return
     sound()?.undo()
     restart()
     setPhase('playing')
   }
+
+  const pause = () => {
+    const p = phaseRef.current
+    if (p !== 'playing' && p !== 'secret') return
+    beforePause.current = p
+    setPhase('paused')
+  }
+
+  const resume = () => setPhase(beforePause.current)
 
   const toggleSound = () => {
     const next = !muted
@@ -208,7 +331,9 @@ function SheepBlock() {
               setStatus('no-3d')
               return
             }
-            scene = new Scene(stage, gameRef.current, { sound: () => sfxRef.current })
+            scene = new Scene(stage, gameRef.current, { sound: () => sfxRef.current, onPick: (spot) => pickRef.current(spot) })
+            shownLevel.current = gameRef.current.level
+            scene.setSecret(secretRef.current, guided.current)
             sceneRef.current = scene
             visibility.observe(stage)
             setStatus('ready')
@@ -293,7 +418,7 @@ function SheepBlock() {
 
   // le clavier va au plateau pendant la partie, au bouton « Continuer » en pause
   useEffect(() => {
-    if (phase === 'playing') stageRef.current?.focus({ preventScroll: true })
+    if (phase === 'playing' || phase === 'secret') stageRef.current?.focus({ preventScroll: true })
     if (phase === 'paused') pauseRef.current?.focus({ preventScroll: true })
   }, [phase])
 
@@ -310,12 +435,12 @@ function SheepBlock() {
     }
     if (e.key === 'Escape') {
       e.preventDefault()
-      if (p === 'playing') setPhase('paused')
-      else if (p === 'paused') setPhase('playing')
+      if (p === 'paused') resume()
+      else pause()
       return
     }
-    if (p !== 'playing') {
-      // pendant un message (raté, gagné, pause) : les flèches ne font rien
+    if (p !== 'playing' && p !== 'secret') {
+      // pendant un message (raté, gagné, pause, passage) : les flèches ne font rien
       if (KEY_DIRS[e.code]) e.preventDefault()
       return
     }
@@ -345,6 +470,7 @@ function SheepBlock() {
 
   const left = game.sheep.length
   const inGame = phase !== 'menu'
+  const moving = phase === 'playing' || phase === 'secret'
 
   return (
     // un clic n'importe où dans le bloc suffit à lancer le son et l'ambiance de la ferme
@@ -395,28 +521,37 @@ function SheepBlock() {
       {inGame && (
         <div className="sheep__hud">
           <p className="sheep__counts" aria-live="polite">
+            <span className="sheep__level">Niveau {game.level + 1}</span>
             <strong>{left}</strong> {left > 1 ? 'moutons' : 'mouton'}
           </p>
           <div className="sheep__tools">
             <button type="button" className="sheep__tool" onClick={undo} disabled={!canUndo || phase !== 'playing'} aria-label="Annuler le dernier pas">
               <FontAwesomeIcon icon={faRotateLeft} />
             </button>
-            <button type="button" className="sheep__tool" onClick={reset} disabled={phase !== 'playing' || !canUndo} aria-label="Recommencer">
+            <button type="button" className="sheep__tool" onClick={reset} disabled={!moving || !canUndo} aria-label="Recommencer">
               <FontAwesomeIcon icon={faRotateRight} />
             </button>
             <button type="button" className="sheep__tool" onClick={toggleSound} aria-pressed={!muted} aria-label={muted ? 'Activer le son' : 'Couper le son'}>
               <FontAwesomeIcon icon={muted ? faVolumeXmark : faVolumeHigh} />
             </button>
-            <button type="button" className="sheep__tool" onClick={() => setPhase('paused')} disabled={phase !== 'playing'} aria-label="Menu">
+            <button type="button" className="sheep__tool" onClick={pause} disabled={!moving} aria-label="Menu">
               <FontAwesomeIcon icon={faPause} />
             </button>
           </div>
         </div>
       )}
 
-      {phase === 'playing' && (
+      {phase === 'secret' && (
+        <p className="sheep__keys sheep__secret" role="status">
+          {game.exitOpen
+            ? 'Le passage est ouvert : prends le chemin derrière la barrière.'
+            : 'Bergerie vide ! Un passage se cache… suis la flèche rouge.'}
+        </p>
+      )}
+
+      {moving && (
         <>
-          <p className="sheep__keys" aria-hidden="true">
+          <p className={`sheep__keys${phase === 'secret' ? ' sheep__keys--secret' : ''}`} aria-hidden="true">
             <kbd>↑</kbd>
             <kbd>←</kbd>
             <kbd>↓</kbd>
@@ -465,7 +600,7 @@ function SheepBlock() {
             </p>
             <p className="sheep__card-text">Quitter la partie te ramène au menu, et la bergerie repart de zéro.</p>
             <div className="sheep__actions">
-              <button ref={pauseRef} type="button" className="sheep__cta" onClick={() => setPhase('playing')}>
+              <button ref={pauseRef} type="button" className="sheep__cta" onClick={resume}>
                 Continuer
               </button>
               <button type="button" className="sheep__ghost" onClick={quit}>

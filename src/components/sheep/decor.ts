@@ -2,14 +2,15 @@ import * as THREE from 'three'
 import { ToonKit, at } from './toon'
 
 /**
- * Le décor de la ferme autour du plateau : prairie, collines, grange, moulin, arbres, bottes
- * de foin, mare, clôture, poules, fleurs, nuages et soleil. Tout est placé une fois pour
- * toutes (hasard à graine fixe) ; seuls le moulin, les nuages et les poules bougent.
- * Repère : le plateau est centré à l'origine, le sol en y = 0, la caméra côté +z.
+ * Le décor du premier niveau, la ferme : grange, moulin, arbres, bottes de foin, mare, poules,
+ * fleurs. Il s'écarte selon la taille du plateau, avec un hasard à graine fixe ; seuls le
+ * moulin et les poules bougent. La lucarne jaune et la porte de la grange servent au passage
+ * secret : elles sont renvoyées à part. Le sol, les collines et le ciel sont communs (sky.ts).
+ * Repère : le plateau est centré à l'origine du groupe, le sol en y = 0, la caméra côté +z.
  */
 
 /** hasard reproductible : le décor est le même à chaque visite */
-function seeded(seed: number) {
+export function seeded(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
@@ -18,41 +19,111 @@ function seeded(seed: number) {
   }
 }
 
-/** zones déjà occupées (plateau, grange, moulin, mare…) : pas de fleur ni de touffe dessus */
-const BUSY: [number, number, number][] = [
-  [0, 0, 5.4],
-  [-6.4, -5.6, 2.3],
-  [6.6, -5.8, 1.3],
-  [-7.2, 3.4, 2],
-]
-const busy = (x: number, z: number) => BUSY.some(([bx, bz, r]) => (x - bx) ** 2 + (z - bz) ** 2 < r * r)
+/** demi-largeur et demi-profondeur du plateau du premier niveau, pour lequel le décor a été composé */
+const BASE = 3.5
 
-export function buildFarm(kit: ToonKit, scene: THREE.Scene) {
+/** un animal qu'on peut cliquer pour rien, juste pour rire */
+export interface Critter {
+  root: THREE.Object3D
+  /** hauteur de sa voix (1 : moyenne) */
+  voice: number
+  /** clic : il réagit (et fait son cri) */
+  poke: (now: number) => void
+}
+
+/** le décor d'un niveau, posé autour de son plateau (centré à l'origine du groupe) */
+export interface Farm {
+  group: THREE.Group
+  /** la lucarne jaune et la porte de la grange (cliquables pour le passage secret), s'il y a une grange */
+  window?: THREE.Object3D
+  door?: THREE.Object3D
+  critters: Critter[]
+  update: (now: number) => void
+  dispose: () => void
+}
+
+/** des touffes d'herbe et des fleurs semées autour du plateau, hors des zones occupées */
+export function sowMeadow(
+  kit: ToonKit,
+  group: THREE.Group,
+  rand: () => number,
+  reach: number,
+  busy: (x: number, z: number) => boolean,
+  palette: string[],
+  track: <T extends { dispose: () => void }>(x: T) => T
+) {
+  const m = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const p = new THREE.Vector3()
+  const s = new THREE.Vector3()
+  const place = (count: number, rMin: number, rMax: number, each: (i: number, x: number, z: number) => void) => {
+    let n = 0
+    let tries = 0
+    while (n < count && tries++ < count * 20) {
+      const a = rand() * Math.PI * 2
+      const r = rMin + Math.sqrt(rand()) * (rMax - rMin)
+      const x = Math.cos(a) * r
+      const z = Math.sin(a) * r
+      if (busy(x, z)) continue
+      each(n++, x, z)
+    }
+    return n
+  }
+  const tufts = track(new THREE.InstancedMesh(kit.cone(0.08, 0.32, 5), kit.mat('#2aa82e'), 700))
+  tufts.count = place(700, reach, reach + 22, (i, x, z) => {
+    q.setFromEuler(new THREE.Euler((rand() - 0.5) * 0.4, rand() * 6, (rand() - 0.5) * 0.4))
+    m.compose(p.set(x, 0.13, z), q, s.setScalar(0.7 + rand() * 0.8))
+    tufts.setMatrixAt(i, m)
+  })
+  group.add(tufts)
+  const flowers = track(new THREE.InstancedMesh(kit.sphere(0.075, 8), kit.mat('#ffffff'), 260))
+  const stems = track(new THREE.InstancedMesh(kit.cylinder(0.012, 0.012, 0.22, 4), kit.mat('#1f9a2a'), 260))
+  const c = new THREE.Color()
+  const n = place(260, reach + 0.5, reach + 14, (i, x, z) => {
+    const h = 0.18 + rand() * 0.12
+    m.compose(p.set(x, h, z), q.identity(), s.setScalar(0.8 + rand() * 0.6))
+    flowers.setMatrixAt(i, m)
+    flowers.setColorAt(i, c.set(palette[Math.floor(rand() * palette.length)]))
+    m.compose(p.set(x, h / 2, z), q, s.set(1, h / 0.22, 1))
+    stems.setMatrixAt(i, m)
+  })
+  flowers.count = n
+  stems.count = n
+  group.add(flowers, stems)
+}
+
+/**
+ * `hw`, `hd` : demi-largeur et demi-profondeur du plateau (en cases) ; `pathX` : l'abscisse du
+ * chemin du passage secret, qui part du fond du plateau vers le niveau suivant (gardé libre).
+ */
+export function buildFarm(kit: ToonKit, hw: number, hd: number, pathX: number): Farm {
   const rand = seeded(7)
   const farm = new THREE.Group()
-  scene.add(farm)
+  const own: { dispose: () => void }[] = []
+  const track = <T extends { dispose: () => void }>(x: T) => {
+    own.push(x)
+    return x
+  }
 
-  // ── sol et collines ──
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(70, 64), kit.mat('#58d23a'))
-  ground.rotation.x = -Math.PI / 2
-  ground.receiveShadow = true
-  farm.add(ground)
-  ;[
-    [-24, -30, 14, '#2fbf4a'],
-    [-4, -36, 16, '#43d35c'],
-    [18, -31, 13, '#29b544'],
-    [34, -22, 11, '#3fcf55'],
-    [-38, -18, 11, '#36c94f'],
-  ].forEach(([x, z, r, c]) => {
-    const hill = kit.mesh(kit.sphere(1, 32), c as string, 0.012)
-    hill.scale.set(r as number, (r as number) * 0.42, (r as number) * 0.8)
-    hill.position.set(x as number, -1, z as number)
-    hill.castShadow = false
-    farm.add(hill)
-  })
+  // le décor a été placé autour d'un plateau 7 × 7 : on l'écarte d'autant que le plateau grandit
+  const ox = (x: number) => (Math.abs(x) >= BASE ? x + Math.sign(x) * (hw - BASE) : (x * hw) / BASE)
+  const oz = (z: number) => (Math.abs(z) >= BASE ? z + Math.sign(z) * (hd - BASE) : (z * hd) / BASE)
+
+  /** zones déjà occupées (grange, moulin, mare) : pas de fleur ni de touffe dessus ; le plateau aussi */
+  const busyZones: [number, number, number][] = [
+    [ox(-5.9), oz(-5.7), 2.3],
+    [ox(6.6), oz(-5.8), 1.3],
+    [ox(-7.2), oz(3.4), 2],
+  ]
+  const busy = (x: number, z: number) =>
+    (Math.abs(x) < hw + 1.3 && Math.abs(z) < hd + 1.3) ||
+    // le chemin vers le niveau suivant, et le niveau suivant lui-même, plus loin au nord
+    (Math.abs(x - pathX) < 1.8 && z < -hd) ||
+    z < -hd - 12 ||
+    busyZones.some(([bx, bz, r]) => (x - bx) ** 2 + (z - bz) ** 2 < r * r)
 
   // ── la grange ──
-  const barn = at(new THREE.Group(), -6.4, 0, -5.6)
+  const barn = at(new THREE.Group(), ox(-5.9), 0, oz(-5.7))
   barn.rotation.y = 0.38
   farm.add(barn)
   barn.add(at(kit.mesh(kit.box(2.6, 1.8, 2.2, 0.06), '#ff3344', 0.035), 0, 0.9, 0))
@@ -61,7 +132,7 @@ export function buildFarm(kit: ToonKit, scene: THREE.Scene) {
   gable.lineTo(1.3, 0)
   gable.lineTo(0, 1)
   gable.closePath()
-  const gableGeo = new THREE.ExtrudeGeometry(gable, { depth: 2.2, bevelEnabled: false })
+  const gableGeo = track(new THREE.ExtrudeGeometry(gable, { depth: 2.2, bevelEnabled: false }))
   gableGeo.translate(0, 0, -1.1)
   barn.add(at(kit.mesh(gableGeo, '#ff3344', 0), 0, 1.8, 0))
   ;[-1, 1].forEach((s) => {
@@ -69,18 +140,23 @@ export function buildFarm(kit: ToonKit, scene: THREE.Scene) {
     roof.rotation.z = -s * 0.66
     barn.add(roof)
   })
-  // porte à croisillon blanc, lucarne pleine de foin
-  barn.add(at(kit.mesh(kit.box(1.1, 1.25, 0.06, 0.02), '#c4142c', 0.02), 0, 0.63, 1.11))
+  // la porte à croisillon blanc (un seul objet, pour le clic)
+  const door = at(new THREE.Group(), 0, 0.63, 1.11)
+  door.add(kit.mesh(kit.box(1.1, 1.25, 0.06, 0.02), '#c4142c', 0.02))
   ;[0.62, -0.62].forEach((a) => {
-    const bar = at(kit.mesh(kit.box(1.5, 0.1, 0.04, 0.02), '#ffffff', 0.012), 0, 0.63, 1.15)
+    const bar = at(kit.mesh(kit.box(1.5, 0.1, 0.04, 0.02), '#ffffff', 0.012), 0, 0, 0.04)
     bar.rotation.z = a * 1.4
-    barn.add(bar)
+    door.add(bar)
   })
-  barn.add(at(kit.mesh(kit.box(1.24, 1.38, 0.03, 0.02), '#ffffff', 0.012), 0, 0.63, 1.105))
-  barn.add(at(kit.mesh(kit.box(0.6, 0.45, 0.05, 0.02), '#ffd23f', 0.015), 0, 2.15, 1.12))
+  door.add(at(kit.mesh(kit.box(1.24, 1.38, 0.03, 0.02), '#ffffff', 0.012), 0, 0, -0.005))
+  barn.add(door)
+  // la lucarne pleine de foin
+  const hayloft = at(new THREE.Group(), 0, 2.15, 1.12)
+  hayloft.add(kit.mesh(kit.box(0.6, 0.45, 0.05, 0.02), '#ffd23f', 0.015))
+  barn.add(hayloft)
 
   // ── le moulin ──
-  const mill = at(new THREE.Group(), 6.6, 0, -5.8)
+  const mill = at(new THREE.Group(), ox(6.6), 0, oz(-5.8))
   farm.add(mill)
   mill.add(at(kit.mesh(kit.cylinder(0.55, 0.9, 3.2, 20), '#fff1d6', 0.03), 0, 1.6, 0))
   mill.add(at(kit.mesh(kit.cone(0.8, 0.95, 20), '#ff4d4d', 0.03), 0, 3.65, 0))
@@ -92,13 +168,13 @@ export function buildFarm(kit: ToonKit, scene: THREE.Scene) {
     const arm = new THREE.Group()
     arm.rotation.z = (i * Math.PI) / 2
     arm.add(at(kit.mesh(kit.box(0.08, 1.7, 0.06, 0.02), '#8a4513', 0.012), 0, 0.85, 0))
-    arm.add(at(kit.mesh(kit.box(0.34, 1.25, 0.04, 0.02), '#ffd23f', 0.015), 0.2, 1.05, 0.02))
+    arm.add(at(kit.mesh(kit.box(0.34, 1.25, 0.04, 0.02), '#f5c400', 0.015), 0.2, 1.05, 0.02))
     blades.add(arm)
   }
 
   // ── arbres ──
   const tree = (x: number, z: number, s: number, pine: boolean) => {
-    const t = at(new THREE.Group(), x, 0, z, s)
+    const t = at(new THREE.Group(), ox(x), 0, oz(z), s)
     t.add(at(kit.mesh(kit.cylinder(0.12, 0.17, 0.9, 10), '#8a4513', 0.025), 0, 0.45, 0))
     if (pine) {
       ;[
@@ -135,7 +211,7 @@ export function buildFarm(kit: ToonKit, scene: THREE.Scene) {
 
   // ── bottes de foin ──
   const bale = (x: number, y: number, z: number, ry: number) => {
-    const b = at(new THREE.Group(), x, y, z)
+    const b = at(new THREE.Group(), ox(x), y, oz(z))
     b.rotation.y = ry
     const roll = kit.mesh(kit.cylinder(0.45, 0.45, 0.85, 22), '#ffcf3a', 0.025)
     roll.rotation.z = Math.PI / 2
@@ -151,51 +227,25 @@ export function buildFarm(kit: ToonKit, scene: THREE.Scene) {
   bale(-5.9, 0, 1.75, -0.2)
   bale(-5.75, 0.82, 1.15, 0.1)
   bale(5.8, 0, 1.4, 1.2)
-  bale(-3.9, 0, -4.2, 1.5)
+  bale(-3.9, 0, -4.6, 1.5)
 
   // ── la mare ──
-  const pond = at(kit.mesh(new THREE.CircleGeometry(1.7, 40), '#21c8ff', 0), -7.2, 0.02, 3.4)
+  const pondX = ox(-7.2)
+  const pondZ = oz(3.4)
+  const pond = at(kit.mesh(track(new THREE.CircleGeometry(1.7, 40)), '#21c8ff', 0), pondX, 0.02, pondZ)
   pond.rotation.x = -Math.PI / 2
   pond.scale.set(1.25, 0.85, 1)
   pond.castShadow = false
   farm.add(pond)
-  const rim = at(kit.mesh(new THREE.RingGeometry(1.7, 1.95, 40), '#8fe36a', 0), -7.2, 0.025, 3.4)
+  const rim = at(kit.mesh(track(new THREE.RingGeometry(1.7, 1.95, 40)), '#8fe36a', 0), pondX, 0.025, pondZ)
   rim.rotation.x = -Math.PI / 2
   rim.scale.set(1.25, 0.85, 1)
   farm.add(rim)
   ;[
-    [-7.8, 3.0],
-    [-6.6, 3.9],
-    [-7.0, 2.8],
-  ].forEach(([x, z]) => {
-    const pad = at(kit.mesh(kit.cylinder(0.24, 0.24, 0.02, 16), '#2eb83a', 0.01), x, 0.04, z)
-    farm.add(pad)
-  })
-
-  // ── clôture autour du plateau ──
-  const R = 4.25
-  for (let k = 0; k <= 8; k++) {
-    const t = -R + (k * R) / 4
-    const posts = [
-      [t, -R],
-      [t, R],
-    ]
-    // les coins sont déjà posés par les rangées du fond et de devant
-    if (k > 0 && k < 8) posts.push([-R, t], [R, t])
-    posts.forEach(([x, z]) => farm.add(at(kit.mesh(kit.box(0.16, 0.72, 0.16, 0.04), '#f2a54a', 0.02), x, 0.36, z)))
-  }
-  ;[
-    [0, -R, 0],
-    [0, R, 0],
-    [-R, 0, Math.PI / 2],
-    [R, 0, Math.PI / 2],
-  ].forEach(([x, z, ry]) =>
-    [0.32, 0.56].forEach((y) => {
-      const rail = at(kit.mesh(kit.box(8.6, 0.09, 0.07, 0.03), '#ffbf6b', 0.016), x, y, z)
-      rail.rotation.y = ry
-      farm.add(rail)
-    })
-  )
+    [-0.6, -0.4],
+    [0.6, 0.5],
+    [0.2, -0.6],
+  ].forEach(([dx, dz]) => farm.add(at(kit.mesh(kit.cylinder(0.24, 0.24, 0.02, 16), '#2eb83a', 0.01), pondX + dx, 0.04, pondZ + dz)))
 
   // ── poules qui picorent ──
   const chickens = [
@@ -203,13 +253,13 @@ export function buildFarm(kit: ToonKit, scene: THREE.Scene) {
     [4.9, -3.4, -0.9],
     [-2.2, 5.3, 2.6],
   ].map(([x, z, ry]) => {
-    const c = at(new THREE.Group(), x, 0, z)
+    const c = at(new THREE.Group(), ox(x), 0, oz(z))
     c.rotation.y = ry
     c.add(at(kit.mesh(kit.sphere(0.2, 16), '#ffffff', 0.018), 0, 0.3, 0, [1, 0.9, 1.15]))
     c.add(at(kit.mesh(kit.sphere(0.09, 10), '#ffffff', 0.014), 0, 0.42, -0.2, [0.8, 1.2, 0.8]))
     const head = at(new THREE.Group(), 0, 0.42, 0.16)
     head.add(kit.mesh(kit.sphere(0.11, 14), '#ffffff', 0.016))
-    head.add(at(kit.mesh(kit.cone(0.04, 0.09, 8), '#ffb000', 0.008), 0, -0.01, 0.13, [1, 1, 1]).rotateX(Math.PI / 2))
+    head.add(at(kit.mesh(kit.cone(0.04, 0.09, 8), '#ffb000', 0.008), 0, -0.01, 0.13).rotateX(Math.PI / 2))
     head.add(at(kit.mesh(kit.sphere(0.045, 8), '#ff2d4b', 0.008), 0, 0.11, 0, [0.6, 1, 1.3]))
     ;[-1, 1].forEach((s) => head.add(at(kit.mesh(kit.sphere(0.018, 6), '#120818', 0), s * 0.07, 0.03, 0.08)))
     c.add(head)
@@ -219,82 +269,25 @@ export function buildFarm(kit: ToonKit, scene: THREE.Scene) {
   })
 
   // ── fleurs et touffes d'herbe (instanciées, sans contour) ──
-  const m = new THREE.Matrix4()
-  const q = new THREE.Quaternion()
-  const p = new THREE.Vector3()
-  const s = new THREE.Vector3()
-  const place = (count: number, rMin: number, rMax: number, each: (i: number, x: number, z: number) => void) => {
-    let n = 0
-    while (n < count) {
-      const a = rand() * Math.PI * 2
-      const r = rMin + Math.sqrt(rand()) * (rMax - rMin)
-      const x = Math.cos(a) * r
-      const z = Math.sin(a) * r
-      if (busy(x, z)) continue
-      each(n++, x, z)
-    }
-  }
-  const tufts = new THREE.InstancedMesh(kit.cone(0.08, 0.32, 5), kit.mat('#2aa82e'), 700)
-  place(700, 4.6, 26, (i, x, z) => {
-    q.setFromEuler(new THREE.Euler((rand() - 0.5) * 0.4, rand() * 6, (rand() - 0.5) * 0.4))
-    m.compose(p.set(x, 0.13, z), q, s.setScalar(0.7 + rand() * 0.8))
-    tufts.setMatrixAt(i, m)
-  })
-  farm.add(tufts)
-  const petals = ['#ff3d7f', '#ffd21f', '#b14dff', '#ffffff', '#ff8a1f', '#2ee6ff']
-  const flowers = new THREE.InstancedMesh(kit.sphere(0.075, 8), kit.mat('#ffffff'), 260)
-  const stems = new THREE.InstancedMesh(kit.cylinder(0.012, 0.012, 0.22, 4), kit.mat('#1f9a2a'), 260)
-  const c = new THREE.Color()
-  place(260, 4.7, 18, (i, x, z) => {
-    const h = 0.18 + rand() * 0.12
-    m.compose(p.set(x, h, z), q.identity(), s.setScalar(0.8 + rand() * 0.6))
-    flowers.setMatrixAt(i, m)
-    flowers.setColorAt(i, c.set(petals[Math.floor(rand() * petals.length)]))
-    m.compose(p.set(x, h / 2, z), q, s.set(1, h / 0.22, 1))
-    stems.setMatrixAt(i, m)
-  })
-  farm.add(flowers, stems)
-
-  // ── ciel : soleil et nuages ──
-  const sun = at(new THREE.Mesh(new THREE.SphereGeometry(2.2, 24, 16), new THREE.MeshBasicMaterial({ color: '#ffe23f', fog: false })), -16, 16, -34)
-  farm.add(sun)
-  const halo = at(new THREE.Mesh(new THREE.CircleGeometry(3.4, 32), new THREE.MeshBasicMaterial({ color: '#fff6a8', transparent: true, opacity: 0.5, fog: false })), -16, 16, -34.5)
-  farm.add(halo)
-  const clouds = [
-    [-14, 9, -20, 1.4],
-    [-2, 10.5, -26, 1.8],
-    [9, 8.6, -18, 1.2],
-    [22, 10, -24, 1.6],
-    [-26, 11, -28, 1.7],
-  ].map(([x, y, z, k]) => {
-    const cloud = at(new THREE.Group(), x, y, z, k)
-    ;[
-      [0, 0, 0, 1],
-      [-0.95, -0.2, 0.1, 0.72],
-      [0.95, -0.15, 0, 0.78],
-      [0.4, 0.5, -0.1, 0.7],
-      [-0.45, 0.35, 0, 0.62],
-    ].forEach(([cx, cy, cz, r]) => {
-      const puff = kit.mesh(kit.sphere(r, 16), '#ffffff', 0.05)
-      puff.castShadow = false
-      cloud.add(at(puff, cx, cy, cz))
-    })
-    farm.add(cloud)
-    return { cloud, x0: x, speed: 0.25 + rand() * 0.25 }
-  })
+  sowMeadow(kit, farm, rand, Math.max(hw, hd), busy, ['#ff3d7f', '#ffd21f', '#b14dff', '#ffffff', '#ff8a1f', '#2ee6ff'], track)
 
   return {
+    group: farm,
+    window: hayloft,
+    door,
+    critters: [],
     update(now: number) {
       blades.rotation.z = -now * 0.9
-      clouds.forEach(({ cloud, x0, speed }) => {
-        cloud.position.x = ((x0 + now * speed + 40) % 80) - 40
-      })
       chickens.forEach(({ head, phase }) => {
         // picore par à-coups
         const t = (now + phase) % 2.4
         head.rotation.x = t < 0.5 ? Math.abs(Math.sin(t * Math.PI * 4)) * 0.9 : 0
         head.rotation.y = t >= 0.5 ? Math.sin((now + phase) * 1.3) * 0.5 : 0
       })
+    },
+    dispose() {
+      farm.removeFromParent()
+      own.forEach((x) => x.dispose())
     },
   }
 }

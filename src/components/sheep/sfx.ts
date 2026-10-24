@@ -310,6 +310,140 @@ export class FarmSfx {
     this.osc('triangle', t, 0.08, this.gain(t, 0.2, 0.002, 0.08), 2400, 1200)
   }
 
+  /** un coup sur du bois : clic discret du passage secret, barrière qui claque */
+  wood(volume = 1) {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    const f = 380 + Math.random() * 120
+    this.osc('sine', t, 0.08, this.gain(t, 0.55 * volume, 0.002, 0.08), f, f * 0.6)
+    this.burst(t, 0.04, this.gain(t, 0.3 * volume, 0.002, 0.04), 'bandpass', 1400, 2)
+  }
+
+  /**
+   * « Meuuuuh » : une voix grave (dent de scie) qui monte puis retombe longuement, filtrée sur
+   * les formants d'un « ou », avec un léger vibrato. `voice` : plus ou moins grave selon la vache.
+   */
+  moo(voice = 1) {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    const dur = 1.3
+    const f0 = 118 / voice
+    const v = this.ctx.createGain()
+    v.gain.setValueAtTime(0, t)
+    v.gain.linearRampToValueAtTime(0.5, t + 0.12)
+    v.gain.setValueAtTime(0.45, t + dur * 0.7)
+    v.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    v.connect(this.out)
+    const mix = this.ctx.createGain()
+    ;[
+      [320, 4, 1],
+      [780, 5, 0.45],
+      [2400, 6, 0.08],
+    ].forEach(([f, q, g]) => {
+      const formant = this.ctx.createBiquadFilter()
+      formant.type = 'bandpass'
+      formant.frequency.setValueAtTime(f * 0.8, t)
+      // la bouche s'ouvre : « mmm » → « euuuh »
+      formant.frequency.linearRampToValueAtTime(f, t + 0.3)
+      formant.Q.value = q
+      const level = this.ctx.createGain()
+      level.gain.value = g * 2.2
+      mix.connect(formant).connect(level).connect(v)
+    })
+    const o = this.ctx.createOscillator()
+    o.type = 'sawtooth'
+    o.frequency.setValueAtTime(f0 * 0.85, t)
+    o.frequency.linearRampToValueAtTime(f0 * 1.12, t + 0.35)
+    o.frequency.linearRampToValueAtTime(f0 * 1.05, t + dur * 0.7)
+    o.frequency.linearRampToValueAtTime(f0 * 0.78, t + dur)
+    const vib = this.ctx.createOscillator()
+    vib.frequency.value = 5
+    const depth = this.ctx.createGain()
+    depth.gain.value = f0 * 0.025
+    vib.connect(depth).connect(o.frequency)
+    o.connect(mix)
+    ;[o, vib].forEach((n) => {
+      n.start(t)
+      n.stop(t + dur + 0.05)
+    })
+  }
+
+  // ── passage secret ──
+
+  /** clic sur la lucarne : un tintement, plus aigu à chaque fois (n = 1, 2, 3) */
+  chime(n: number) {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    const f = [880, 1108.7, 1318.5][Math.min(2, Math.max(0, n - 1))]
+    this.osc('sine', t, 0.6, this.gain(t, 0.32, 0.004, 0.6), f)
+    this.osc('sine', t, 0.4, this.gain(t, 0.1, 0.004, 0.4), f * 2.76)
+  }
+
+  /** toc toc sur la porte de la grange */
+  knock() {
+    if (!this.live) return
+    ;[0, 0.14].forEach((d) => {
+      const t = this.ctx.currentTime + d
+      this.osc('sine', t, 0.09, this.gain(t, 0.7, 0.002, 0.09), 220, 120)
+      this.burst(t, 0.05, this.gain(t, 0.35, 0.002, 0.05), 'bandpass', 900, 1.2)
+    })
+  }
+
+  /** mauvaise combinaison : « bzzz » qui descend */
+  wrong() {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    const lp = this.ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 1200
+    lp.connect(this.gain(t, 0.22, 0.01, 0.35))
+    this.osc('square', t, 0.35, lp, 220, 110)
+  }
+
+  /** la barrière se déverrouille : petit arpège magique */
+  unlock() {
+    if (!this.live) return
+    ;[659.25, 830.6, 987.8, 1318.5].forEach((f, i) => {
+      const t = this.ctx.currentTime + i * 0.07
+      this.osc('triangle', t, 0.35, this.gain(t, 0.22, 0.004, 0.35), f)
+    })
+  }
+
+  /** la barrière pivote sur ses gonds : grincement */
+  creak() {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    const bp = this.ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.value = 900
+    bp.Q.value = 6
+    bp.connect(this.gain(t, 0.2, 0.08, 0.7))
+    const o = this.osc('sawtooth', t, 0.75, bp, 140, 95)
+    const lfo = this.ctx.createOscillator()
+    lfo.frequency.value = 23
+    const depth = this.ctx.createGain()
+    depth.gain.value = 18
+    lfo.connect(depth).connect(o.frequency)
+    lfo.start(t)
+    lfo.stop(t + 0.8)
+  }
+
+  /** passage au niveau suivant : souffle qui monte */
+  whoosh() {
+    if (!this.live) return
+    const t = this.ctx.currentTime
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.noise
+    const f = this.ctx.createBiquadFilter()
+    f.type = 'bandpass'
+    f.Q.value = 1.2
+    f.frequency.setValueAtTime(300, t)
+    f.frequency.exponentialRampToValueAtTime(3000, t + 0.5)
+    src.connect(f).connect(this.gain(t, 0.5, 0.25, 0.35))
+    src.start(t)
+    src.stop(t + 0.7)
+  }
+
   /** retour en arrière : petit glissando descendant */
   undo() {
     if (!this.live) return

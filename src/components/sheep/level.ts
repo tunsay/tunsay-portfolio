@@ -1,24 +1,38 @@
 /**
- * L'énigme du loup et des moutons : le plateau et les règles, sans 3D.
+ * L'énigme du loup et des moutons : les niveaux et les règles, sans 3D.
  *
  * On joue le loup. Il avance d'une case à la fois, sur l'herbe uniquement (les caisses
  * bloquent tout le monde). En avançant vers un mouton, il le pousse d'une case, si la case
  * derrière est de l'herbe libre. Un mouton poussé qui touche d'autres moutons (par les côtés)
  * éclate avec tout le groupe qu'il touche, de proche en proche. But : vider le plateau.
+ *
+ * Passage secret : une fois la bergerie vide, une combinaison (voir SheepBlock) ouvre la
+ * barrière au-dessus de la 4e colonne ; le loup sort par là vers le niveau suivant.
  */
 
 /** W : le loup, S : un mouton, # : une caisse, . : de l'herbe. Ligne 0 = le fond du plateau. */
-export const LEVEL = [
-  'WS....#',
-  'S####.S',
-  '....#S#',
-  '....#.#',
-  '.S.S#.#',
-  'S...S.S',
-  '..S.###',
+export const LEVELS: string[][] = [
+  ['WS....#', 'S####.S', '....#S#', '....#.#', '.S.S#.#', 'S...S.S', '..S.###'],
+  [
+    'S...S.#...',
+    '..#...#.#S',
+    '.S.#.#.S..',
+    '#.S#S.S.##',
+    '#S##.##..S',
+    '..S#S...#.',
+    '##..#S#S#S',
+    'S.S.#.W.S.',
+  ],
 ]
 
-export const SIZE = LEVEL.length
+/** la colonne du passage secret (la 4e), en haut du plateau */
+export const EXIT_X = 3
+
+/**
+ * Le chemin qui part de la barrière ouverte : des cases au-dessus du plateau (y négatif), clôturées
+ * des deux côtés. Arrivé à la case y = -EXIT_AT, le loup passe à l'écran suivant.
+ */
+export const EXIT_AT = 3
 
 export type Dir = 'up' | 'down' | 'left' | 'right'
 
@@ -39,9 +53,12 @@ export interface Sheep extends Cell {
 }
 
 export interface GameState {
+  level: number
   wolf: Cell
   sheep: Sheep[]
   moves: number
+  /** la barrière du passage secret est ouverte */
+  exitOpen: boolean
 }
 
 export type Outcome =
@@ -50,28 +67,34 @@ export type Outcome =
   | { kind: 'push'; dir: Dir; sheep: number; to: Cell; popped: number[][] }
   /** le loup bute : sur le bord, une caisse, ou un mouton qui ne peut pas avancer (`sheep`) */
   | { kind: 'blocked'; dir: Dir; by: 'edge' | 'wall' | 'sheep'; at: Cell; sheep?: number }
+  /** le loup passe la barrière ouverte : niveau suivant */
+  | { kind: 'exit'; dir: Dir }
 
-const WALLS = new Set<string>()
-LEVEL.forEach((row, y) =>
-  row.split('').forEach((c, x) => {
-    if (c === '#') WALLS.add(`${x},${y}`)
-  })
-)
+export const levelSize = (level: number) => ({ width: LEVELS[level][0].length, height: LEVELS[level].length })
+export const isLastLevel = (level: number) => level >= LEVELS.length - 1
 
-export const isWall = (x: number, y: number) => WALLS.has(`${x},${y}`)
-const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < SIZE && y < SIZE
-const free = (x: number, y: number) => inside(x, y) && !isWall(x, y)
+const WALLS = LEVELS.map((rows) => {
+  const walls = new Set<string>()
+  rows.forEach((row, y) =>
+    row.split('').forEach((c, x) => {
+      if (c === '#') walls.add(`${x},${y}`)
+    })
+  )
+  return walls
+})
 
-export function initialState(): GameState {
+export const isWall = (level: number, x: number, y: number) => WALLS[level].has(`${x},${y}`)
+
+export function initialState(level = 0): GameState {
   let wolf: Cell = { x: 0, y: 0 }
   const sheep: Sheep[] = []
-  LEVEL.forEach((row, y) =>
+  LEVELS[level].forEach((row, y) =>
     row.split('').forEach((c, x) => {
       if (c === 'W') wolf = { x, y }
       if (c === 'S') sheep.push({ id: sheep.length, x, y })
     })
   )
-  return { wolf, sheep, moves: 0 }
+  return { level, wolf, sheep, moves: 0, exitOpen: false }
 }
 
 /** le groupe de moutons collés au mouton `start`, par vagues de distance */
@@ -100,11 +123,21 @@ function popWaves(sheep: Sheep[], start: Sheep) {
 
 /** un coup du loup : le nouvel état (inchangé s'il bute) et ce qui s'est passé, pour l'animer */
 export function step(state: GameState, dir: Dir): { state: GameState; outcome: Outcome } {
+  const { width, height } = levelSize(state.level)
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height
+  const free = (x: number, y: number) => inside(x, y) && !isWall(state.level, x, y)
   const [dx, dy] = STEP[dir]
   const x = state.wolf.x + dx
   const y = state.wolf.y + dy
+
+  // le chemin du passage secret, une fois la barrière ouverte : on y monte, on en redescend,
+  // mais ses clôtures empêchent d'en sortir par les côtés
+  if (state.exitOpen && x === EXIT_X && y < 0) {
+    const moved = { ...state, wolf: { x, y }, moves: state.moves + 1 }
+    return { state: moved, outcome: y <= -EXIT_AT ? { kind: 'exit', dir } : { kind: 'move', dir } }
+  }
   if (!inside(x, y)) return { state, outcome: { kind: 'blocked', dir, by: 'edge', at: { x, y } } }
-  if (isWall(x, y)) return { state, outcome: { kind: 'blocked', dir, by: 'wall', at: { x, y } } }
+  if (isWall(state.level, x, y)) return { state, outcome: { kind: 'blocked', dir, by: 'wall', at: { x, y } } }
 
   const target = state.sheep.find((s) => s.x === x && s.y === y)
   if (!target) {
@@ -125,7 +158,7 @@ export function step(state: GameState, dir: Dir): { state: GameState; outcome: O
     sheep = sheep.filter((s) => !gone.has(s.id))
   }
   return {
-    state: { wolf: { x, y }, sheep, moves: state.moves + 1 },
+    state: { ...state, wolf: { x, y }, sheep, moves: state.moves + 1 },
     outcome: { kind: 'push', dir, sheep: target.id, to, popped },
   }
 }
