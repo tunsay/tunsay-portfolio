@@ -11,7 +11,12 @@ import './Contact.scss'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { Turnstile, TurnstileInstance } from '@marsidev/react-turnstile'
 
-type Step = 'idle' | 'verifying' | 'verified'
+type Step = 'idle' | 'verifying' | 'loading' | 'verified'
+
+interface ContactDetails {
+  email: string
+  phone?: string
+}
 
 // Laisse le temps de voir la coche verte de Cloudflare avant d'afficher les coordonnées
 const REVEAL_DELAY_MS = 900
@@ -20,11 +25,43 @@ function Contact() {
   const [step, setStep] = useState<Step>('idle')
   // code d'erreur Cloudflare du dernier échec (le widget reste affiché et retente tout seul)
   const [failure, setFailure] = useState<string | null>(null)
+  const [apiError, setApiError] = useState<string | null>(null)
+  const [contact, setContact] = useState<ContactDetails | null>(null)
   const turnstile = useRef<TurnstileInstance>()
   const revealTimer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => () => clearTimeout(revealTimer.current), [])
-  const email = process.env.REACT_APP_EMAIL
-  const phone = process.env.REACT_APP_PHONE
+
+  const contactApiUrl = process.env.REACT_APP_CONTACT_API_URL
+
+  const fetchContact = async (token: string) => {
+    if (!contactApiUrl) {
+      setApiError('Service de contact non configuré.')
+      setStep('verifying')
+      return
+    }
+
+    setApiError(null)
+    setStep('loading')
+    try {
+      const response = await fetch(contactApiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      })
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`)
+      }
+      const data = (await response.json()) as ContactDetails
+      if (!data.email) {
+        throw new Error('Réponse invalide')
+      }
+      setContact(data)
+      setStep('verified')
+    } catch {
+      setApiError('Impossible de récupérer les coordonnées. Veuillez réessayer.')
+      setStep('verifying')
+    }
+  }
 
   return (
     <div className="container-contact">
@@ -49,18 +86,22 @@ function Contact() {
               Afficher mes coordonnées
             </button>
             <p className="protected-note">
-              Coordonnées protégées contre le scraping par Cloudflare Turnstile.
+              Coordonnées protégées côté serveur par Cloudflare Turnstile.
             </p>
           </>
         )}
 
-        {step === 'verifying' && (
+        {(step === 'verifying' || step === 'loading') && (
           <>
             <p className="protected-note protected-note--active">
               <FontAwesomeIcon icon={faShieldHalved} />
-              {failure
-                ? `La vérification a échoué (code ${failure}), Cloudflare réessaie…`
-                : 'Vérification anti-robot en cours'}
+              {step === 'loading'
+                ? 'Vérification côté serveur en cours…'
+                : apiError
+                  ? apiError
+                  : failure
+                    ? `La vérification a échoué (code ${failure}), Cloudflare réessaie…`
+                    : 'Vérification anti-robot en cours'}
             </p>
             {/* Le widget n'est monté qu'au clic : le défi démarre à ce moment-là. En cas
                 d'échec, il reste en place : Cloudflare relance lui-même le défi (le démonter
@@ -68,10 +109,11 @@ function Contact() {
             <Turnstile
               ref={turnstile}
               siteKey={process.env.REACT_APP_TURNSTILE_SITE_KEY || ''}
-              onSuccess={() => {
+              onSuccess={(token) => {
                 setFailure(null)
+                setApiError(null)
                 revealTimer.current = setTimeout(
-                  () => setStep('verified'),
+                  () => void fetchContact(token),
                   REVEAL_DELAY_MS
                 )
               }}
@@ -84,12 +126,13 @@ function Contact() {
                 retryInterval: 2500,
               }}
             />
-            {failure && (
+            {(failure || apiError) && (
               <button
                 type="button"
                 className="btn"
                 onClick={() => {
                   setFailure(null)
+                  setApiError(null)
                   turnstile.current?.reset()
                 }}
               >
@@ -99,20 +142,23 @@ function Contact() {
           </>
         )}
 
-        {step === 'verified' && (
+        {step === 'verified' && contact && (
           <div className="contact-details">
             <p className="protected-badge">
               <FontAwesomeIcon icon={faCircleCheck} />
               Vérifié par Cloudflare Turnstile
             </p>
-            <a className="mail" href={`mailto:${email}`}>
+            <a className="mail" href={`mailto:${contact.email}`}>
               <FontAwesomeIcon icon={faEnvelope} className="icon-mail" />
-              <span>{email}</span>
+              <span>{contact.email}</span>
             </a>
-            {phone && (
-              <a className="num" href={`tel:${phone.replace(/[^\d+]/g, '')}`}>
+            {contact.phone && (
+              <a
+                className="num"
+                href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}
+              >
                 <FontAwesomeIcon icon={faPhone} className="icon-mail" />
-                <span>{phone}</span>
+                <span>{contact.phone}</span>
               </a>
             )}
           </div>

@@ -26,7 +26,7 @@ export const HERO: Record<Mode, HeroContent> = {
     pitch:
       'Je conçois des applications de A à Z et j’en assure la protection, du premier commit à la production. Habitué à intervenir là où la sécurité n’existe pas encore.',
     marquee:
-      'Dynamique - Motivé - Curieux - Passioné - Investi - Perfectioniste - Javascript - React - Redux - Metal Gear Solid - Zelda - Test -',
+      'Dynamique - Motivé - Curieux - Passionné - Investi - Perfectionniste - JavaScript - React - Redux - Metal Gear Solid - Zelda -',
   },
   // Textes provisoires : à réécrire quand le contenu de la partie loisirs sera arrêté
   hobby: {

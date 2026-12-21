@@ -25,8 +25,7 @@ jobs:
         run: npm run build
         env:
           REACT_APP_TURNSTILE_SITE_KEY: ${{ secrets.REACT_APP_TURNSTILE_SITE_KEY }}
-          REACT_APP_EMAIL: ${{ secrets.REACT_APP_EMAIL }}
-          REACT_APP_PHONE: ${{ secrets.REACT_APP_PHONE }}
+          REACT_APP_CONTACT_API_URL: ${{ secrets.REACT_APP_CONTACT_API_URL || 'https://tunsay-portfolio-contact.tunsay.workers.dev' }}
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4

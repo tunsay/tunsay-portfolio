@@ -1,0 +1,7 @@
+name = "tunsay-portfolio-contact"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Origines autorisées (séparées par des virgules). Ajouter http://localhost:3000 uniquement en dev.
+ALLOWED_ORIGINS = "https://tunsay.github.io"

@@ -1,5 +1,17 @@
 import './Skills.scss'
 import ExpertiseCards from './ExpertiseCards'
+import html5Icon from '../assets/skills/html5.svg'
+import sassIcon from '../assets/skills/sass.svg'
+import javascriptIcon from '../assets/skills/javascript.svg'
+import typescriptIcon from '../assets/skills/typescript.svg'
+import reactIcon from '../assets/skills/react.svg'
+import phpIcon from '../assets/skills/php.svg'
+import symfonyIcon from '../assets/skills/symfony.svg'
+import gitIcon from '../assets/skills/git.svg'
+import gitlabIcon from '../assets/skills/gitlab.svg'
+import mysqlIcon from '../assets/skills/mysql.svg'
+import vscodeIcon from '../assets/skills/vscode.svg'
+import figmaIcon from '../assets/skills/figma.svg'
 
 const skillGroups = [
   {
@@ -7,31 +19,31 @@ const skillGroups = [
     skills: [
       {
         name: 'HTML5',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/html5/html5-original.svg',
+        icon: html5Icon,
       },
       {
         name: 'CSS / SCSS',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/sass/sass-original.svg',
+        icon: sassIcon,
       },
       {
         name: 'JavaScript',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/javascript/javascript-original.svg',
+        icon: javascriptIcon,
       },
       {
         name: 'TypeScript',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/typescript/typescript-original.svg',
+        icon: typescriptIcon,
       },
       {
         name: 'React',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/react/react-original.svg',
+        icon: reactIcon,
       },
       {
         name: 'PHP',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/php/php-original.svg',
+        icon: phpIcon,
       },
       {
         name: 'Symfony',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/symfony/symfony-original.svg',
+        icon: symfonyIcon,
       },
     ],
   },
@@ -40,15 +52,15 @@ const skillGroups = [
     skills: [
       {
         name: 'Git',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/git/git-original.svg',
+        icon: gitIcon,
       },
       {
         name: 'GitLab CI/CD',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/gitlab/gitlab-original.svg',
+        icon: gitlabIcon,
       },
       {
         name: 'MySQL',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/mysql/mysql-original.svg',
+        icon: mysqlIcon,
       },
       {
         name: 'SonarQube',
@@ -88,7 +100,7 @@ const skillGroups = [
       },
       {
         name: 'VSCode',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vscode/vscode-original.svg',
+        icon: vscodeIcon,
       },
     ],
   },
@@ -97,7 +109,7 @@ const skillGroups = [
     skills: [
       {
         name: 'Figma',
-        icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/figma/figma-original.svg',
+        icon: figmaIcon,
       },
       {
         name: 'Notion',
