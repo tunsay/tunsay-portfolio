@@ -31,7 +31,13 @@ function Contact() {
   const revealTimer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => () => clearTimeout(revealTimer.current), [])
 
-  const contactApiUrl = process.env.REACT_APP_CONTACT_API_URL
+  const contactApiUrl =
+    import.meta.env.VITE_CONTACT_API_URL ||
+    import.meta.env.REACT_APP_CONTACT_API_URL
+  const turnstileSiteKey =
+    import.meta.env.VITE_TURNSTILE_SITE_KEY ||
+    import.meta.env.REACT_APP_TURNSTILE_SITE_KEY ||
+    ''
 
   const fetchContact = async (token: string) => {
     if (!contactApiUrl) {
@@ -108,7 +114,7 @@ function Contact() {
                 coupait cette relance, et l'échec devenait définitif). */}
             <Turnstile
               ref={turnstile}
-              siteKey={process.env.REACT_APP_TURNSTILE_SITE_KEY || ''}
+              siteKey={turnstileSiteKey}
               onSuccess={(token) => {
                 setFailure(null)
                 setApiError(null)

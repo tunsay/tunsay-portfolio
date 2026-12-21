@@ -16,19 +16,19 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build
         run: npm run build
         env:
-          REACT_APP_TURNSTILE_SITE_KEY: ${{ secrets.REACT_APP_TURNSTILE_SITE_KEY }}
-          REACT_APP_CONTACT_API_URL: ${{ secrets.REACT_APP_CONTACT_API_URL || 'https://tunsay-portfolio-contact.tunsay.workers.dev' }}
+          VITE_TURNSTILE_SITE_KEY: ${{ secrets.REACT_APP_TURNSTILE_SITE_KEY }}
+          VITE_CONTACT_API_URL: ${{ secrets.REACT_APP_CONTACT_API_URL || 'https://tunsay-portfolio-contact.tunsay.workers.dev' }}
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./build
+          publish_dir: ./dist

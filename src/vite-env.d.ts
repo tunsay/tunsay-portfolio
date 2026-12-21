@@ -1,0 +1,12 @@
+/// <reference types="vite/client" />
+
+interface ImportMetaEnv {
+  readonly VITE_TURNSTILE_SITE_KEY?: string
+  readonly VITE_CONTACT_API_URL?: string
+  readonly REACT_APP_TURNSTILE_SITE_KEY?: string
+  readonly REACT_APP_CONTACT_API_URL?: string
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv
+}

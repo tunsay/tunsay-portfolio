@@ -242,7 +242,7 @@ function Home() {
             <div className="cv-modal__preview-wrap">
               <iframe
                 className="cv-modal__preview"
-                src={process.env.PUBLIC_URL + '/cv-tuna-saygili.pdf'}
+                src={`${import.meta.env.BASE_URL}cv-tuna-saygili.pdf`}
                 title="Aperçu du CV"
                 style={{
                   width: `${100 * pdfZoom}%`,
@@ -252,7 +252,7 @@ function Home() {
             </div>
             <a
               className="cv-modal__download"
-              href={process.env.PUBLIC_URL + '/cv-tuna-saygili.pdf'}
+              href={`${import.meta.env.BASE_URL}cv-tuna-saygili.pdf`}
               download="cv-tuna-saygili.pdf"
             >
               <FontAwesomeIcon icon={faDownload} />

@@ -7,7 +7,6 @@ import SectionBoundary from './SectionBoundary'
 import Skills from './Skills'
 import { useMode } from './ModeContext'
 import './Main.scss'
-// import ParralaxSoccer from './ParralaxSoccer'
 
 // Partie loisirs (en cours) : chargée à part, les visiteurs côté job n'en paient pas le poids
 const FavoriteGames = lazy(() => import('./FavoriteGames'))
@@ -82,7 +81,6 @@ function Main() {
             >
               <Project />
             </section>
-            {/* <ParralaxSoccer /> */}
             <section
               className="contact snap-screen"
               id="contact"
